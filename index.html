@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#075024">
+<title>Hifdh Tracker · Hamilton Downtown Islamic School</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri&family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --green:#075024; --green-2:#0b6b33; --green-l:#2a7048;
+    --gold:#8a6420; --gold-l:#B8862B; --cream:#FDFAF3; --cream-line:#e9dcbf;
+    --tint:#F1F7F3; --line:#d6e6dc; --ink:#1c2423; --muted:#56625f; --bg:#f6f8f6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+  h1,h2,h3,.ttl{font-family:Outfit,system-ui,sans-serif}
+  button,input,textarea{font:inherit;color:inherit}
+  a{color:var(--green)}
+  .wrap{max-width:720px;margin:0 auto;padding:0 16px 48px}
+  .wrap.wide{max-width:1100px}
+
+  /* header */
+  .bar{height:6px;background:var(--green);border-bottom:3px solid var(--gold-l)}
+  .top{display:flex;align-items:center;gap:14px;padding:18px 0 14px}
+  .top img{width:58px;height:58px;flex-shrink:0}
+  .top .eyebrow{font-family:Outfit,sans-serif;font-weight:600;font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold)}
+  .top h1{margin:2px 0 0;font-size:22px;line-height:1.15;color:var(--green)}
+  .top .spacer{flex:1}
+  .bism{font-family:Amiri,serif;color:var(--gold-l);font-size:18px;text-align:center;padding-top:10px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--green);background:var(--green);color:#fff;font-family:Outfit,sans-serif;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .btn:hover{background:var(--green-2)}
+  .btn.ghost{background:#fff;color:var(--green)}
+  .btn.ghost:hover{background:var(--tint)}
+  .btn.wa{background:#1f8f4e;border-color:#1f8f4e}
+  .btn.danger{background:#fff;color:#a12a1f;border-color:#e2b8b3}
+  .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .linkbtn{background:none;border:0;padding:0;color:var(--green);font-weight:600;cursor:pointer;text-decoration:underline}
+
+  /* forms */
+  label.fld{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--green)}
+  .inp{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid #c8d8ce;border-radius:10px;background:#fff;font-size:16px}
+  .inp:focus,textarea:focus{outline:3px solid #bfe0cb;border-color:var(--green-l)}
+  textarea.inp{min-height:64px;resize:vertical}
+
+  /* parent view */
+  .hero{display:flex;flex-direction:column;gap:12px;background:var(--green);color:#fff;border:0}
+  .hero .kid{font-family:Outfit,sans-serif;font-weight:700;font-size:28px;line-height:1.1}
+  .hero .sub{color:#d7eadd;font-size:14px}
+  .prog{height:12px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+  .prog > i{display:block;height:100%;background:var(--gold-l);border-radius:99px;transition:width .3s}
+  .hero .count{font-family:Outfit,sans-serif;font-weight:600;font-size:15px}
+  .howto{margin-top:12px;background:var(--cream);border:1px solid var(--cream-line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45}
+
+  .days{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+  .day{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 14px 12px;scroll-margin-top:12px}
+  .day.today{border:2px solid var(--gold-l);box-shadow:0 2px 0 rgba(184,134,43,.15)}
+  .day.locked{background:#fbfcfb}
+  .dhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .dhead .dow{font-family:Outfit,sans-serif;font-weight:700;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--gold)}
+  .dhead .date{font-family:Outfit,sans-serif;font-weight:600;font-size:17px}
+  .pill{margin-left:auto;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--tint);color:var(--green)}
+  .pill.gold{background:#f6ecd6;color:var(--gold)}
+  .pill.done{background:var(--green);color:#fff}
+  .task{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #edf3ef}
+  .task .tl{font-family:Outfit,sans-serif;font-weight:600;font-size:13px;color:var(--green);text-transform:uppercase;letter-spacing:.5px}
+  .task .tt{font-size:16px;line-height:1.35;margin-top:2px;word-break:break-word}
+  .task .tt.none{color:#7a8683;font-style:italic;font-size:14px}
+  .task .tx{flex:1;min-width:0}
+  .tick{width:52px;height:52px;flex-shrink:0;border-radius:12px;border:2px solid var(--green);background:#fff;display:grid;place-items:center;cursor:pointer;transition:background .15s}
+  .tick svg{width:26px;height:26px;stroke:#fff;opacity:0}
+  .tick[aria-pressed="true"]{background:var(--green)}
+  .tick[aria-pressed="true"] svg{opacity:1}
+  .tick:disabled{border-color:#c4cfca;cursor:not-allowed}
+  .note{margin-top:8px}
+  .note summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px;padding:6px 0;list-style:none}
+  .note summary::-webkit-details-marker{display:none}
+  .note textarea{margin-top:6px}
+
+  .foot{text-align:center;color:var(--muted);font-size:13px;margin-top:28px;line-height:1.5}
+  .foot .ayah{color:var(--gold);font-style:italic}
+
+  /* teacher view */
+  .tgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  @media (min-width:900px){.tgrid{grid-template-columns:320px minmax(0,1fr)}}
+  .stat{display:flex;gap:12px;flex-wrap:wrap}
+  .stat > div{flex:1 1 140px;background:var(--tint);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-family:Outfit,sans-serif;font-size:24px;color:var(--green)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .row > *{flex:1 1 160px}
+  .row > .btn{flex:0 0 auto}
+
+  .slist{display:flex;flex-direction:column}
+  .srow{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid #edf3ef;flex-wrap:wrap}
+  .srow:first-child{border-top:0}
+  .srow .nm{font-family:Outfit,sans-serif;font-weight:600;font-size:16px}
+  .srow .who{flex:1 1 180px;min-width:0}
+  .dots{display:flex;gap:3px;flex-wrap:wrap}
+  .dot{width:12px;height:12px;border-radius:4px;background:#e4ebe7}
+  .dot.one{background:var(--gold-l)}
+  .dot.both{background:var(--green)}
+  .dot.future{background:#f1f4f2;outline:1px dashed #d3dcd7;outline-offset:-1px}
+  .dot.today{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--gold-l)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
+  .legend span{display:inline-flex;gap:6px;align-items:center}
+
+  table.ed{width:100%;border-collapse:collapse;font-size:14px}
+  table.ed th{text-align:left;font-family:Outfit,sans-serif;font-weight:600;color:#fff;background:var(--green);padding:10px}
+  table.ed th:first-child{border-radius:10px 0 0 0}
+  table.ed th:last-child{border-radius:0 10px 0 0}
+  table.ed td{border-top:1px solid var(--line);padding:8px 10px;vertical-align:top}
+  table.ed tr.wk td{background:var(--tint)}
+  table.ed tr.istoday td{background:#fbf5e7}
+  table.ed .d{white-space:nowrap;font-weight:600}
+  table.ed .d small{display:block;color:var(--gold);font-family:Outfit,sans-serif;letter-spacing:.5px;text-transform:uppercase;font-size:11.5px}
+  .cell{display:flex;gap:8px;align-items:center}
+  .cell .inp{min-height:38px;padding:6px 10px;font-size:14px}
+  .ok{flex-shrink:0;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;border:1.5px solid #c8d8ce;color:#fff}
+  .ok.on{background:var(--green);border-color:var(--green)}
+  .ok svg{width:15px;height:15px;stroke:currentColor}
+  .pnote{margin-top:6px;font-size:13px;color:var(--gold);background:var(--cream);border-radius:8px;padding:6px 8px}
+  @media (max-width:700px){
+    table.ed thead{display:none}
+    table.ed, table.ed tbody, table.ed tr, table.ed td{display:block;width:100%}
+    table.ed tr{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:6px 4px;background:#fff}
+    table.ed td{border:0;padding:6px 8px}
+    table.ed td[data-l]::before{content:attr(data-l);display:block;font-family:Outfit,sans-serif;font-weight:600;font-size:12px;color:var(--green);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+  }
+
+  .center{min-height:60vh;display:grid;place-items:center;text-align:center}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:9;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+  .toast.bad{background:#a12a1f}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="bar" aria-hidden="true"></div>
+<div id="app"></div>
+
+<script>
+/* =======================================================================
+   SETTINGS — paste your two Supabase values here (see README.md)
+   ======================================================================= */
+const CONFIG = {
+  SUPABASE_URL: 'https://tptoulfbnuobhgchhnxp.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_iixEWBYe2lDRtvqhdmmzlw_ST20MnjX',
+  SCHOOL: 'Hamilton Downtown Islamic School',
+  PROGRAM: 'Hifdh Program',
+  TIMEZONE: 'America/Toronto'
+};
+/* ======================================================================= */
+
+const $app = document.getElementById('app');
+const configured = !CONFIG.SUPABASE_URL.includes('YOUR-') && !CONFIG.SUPABASE_KEY.includes('YOUR-');
+const sb = configured ? supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY) : null;
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.TIMEZONE, year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+function dayList(start, end) {
+  const out = []; let t = Date.parse(start + 'T00:00:00Z'); const e = Date.parse(end + 'T00:00:00Z');
+  while (t <= e) { out.push(new Date(t).toISOString().slice(0, 10)); t += 86400000; }
+  return out;
+}
+const asDate = (d) => new Date(d + 'T12:00:00Z');
+const fmt = (d, o) => asDate(d).toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
+const dow = (d) => fmt(d, { weekday: 'short' });
+const md = (d) => fmt(d, { month: 'short', day: 'numeric' });
+const longDay = (d) => fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
+const isWeekend = (d) => [0, 6].includes(asDate(d).getUTCDay());
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+let toastTimer;
+function toast(msg, bad) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : ''); t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+}
+function header(extra = '') {
+  return `<div class="bism" lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+  <header class="top">
+    <img src="logo.svg" alt="${esc(CONFIG.SCHOOL)} logo">
+    <div><div class="eyebrow">${esc(CONFIG.SCHOOL)} · ${esc(CONFIG.PROGRAM)}</div>
+    <h1>${esc(state.program?.title || 'Winter Break Hifdh Tracker')}</h1></div>
+    <div class="spacer"></div>${extra}
+  </header>`;
+}
+function screen(msg) { $app.innerHTML = `<div class="wrap">${header()}<div class="center"><div class="card" style="max-width:440px">${msg}</div></div></div>`; }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Link copied'); }
+  catch { window.prompt('Copy this link:', text); }
+}
+const parentLink = (token) => `${location.origin}${location.pathname}#s=${token}`;
+function waMessage(name, token) {
+  return `Assalamu alaikum! Here is ${name}'s Winter Break Hifdh Tracker from ${CONFIG.SCHOOL}.\n\n` +
+    `Each day, please open it and tick New Hifdh and Revision once they are done. ` +
+    `This link is private to your family, so please don't share it.\n\n${parentLink(token)}\n\nJazakumAllahu khayran.`;
+}
+
+const state = { program: null };
+
+/* =======================================================================
+   PARENT VIEW  (#s=TOKEN)
+   ======================================================================= */
+const P = { token: null, student: null, entries: {} };
+
+async function parentView(token) {
+  P.token = token;
+  screen('<p class="muted">Loading…</p>');
+  const { data, error } = await sb.rpc('parent_get', { p_token: token });
+  if (error) return screen(`<h2 style="color:var(--green);margin-top:0">Couldn't load</h2><p class="muted">Please check your internet connection and try again.</p><button class="btn" onclick="location.reload()">Try again</button>`);
+  if (!data) return screen(`<h2 style="color:var(--green);margin-top:0">This link isn't working</h2><p class="muted">It may have been replaced. Please ask your child's teacher to send you a new link on WhatsApp.</p>`);
+  state.program = data.program; P.student = data.student; P.entries = {};
+  for (const e of data.entries) P.entries[e.day] = e;
+  document.title = `${P.student.name} · Hifdh Tracker`;
+  renderParent(true);
+}
+
+function renderParent(scrollToToday) {
+  const days = dayList(state.program.start_date, state.program.end_date);
+  const today = todayStr();
+  const done = days.filter((d) => P.entries[d]?.hifdh_done && P.entries[d]?.revision_done).length;
+  const pct = Math.round((done / days.length) * 100);
+
+  const cards = days.map((d) => {
+    const e = P.entries[d] || {};
+    const locked = d > today;
+    const complete = e.hifdh_done && e.revision_done;
+    const pill = complete ? '<span class="pill done">Done ✓</span>'
+      : d === today ? '<span class="pill gold">Today</span>'
+      : locked ? `<span class="pill">Opens ${esc(dow(d))}</span>` : '';
+    const task = (label, text, field, on) => `
+      <div class="task">
+        <div class="tx"><div class="tl">${label}</div>
+          <div class="tt${text ? '' : ' none'}">${text ? esc(text) : 'No portion written for this day'}</div></div>
+        <button class="tick" data-act="tick" data-day="${d}" data-field="${field}" aria-pressed="${on ? 'true' : 'false'}"
+          aria-label="${label} for ${esc(longDay(d))}: ${on ? 'done' : 'not done'}" ${locked ? 'disabled' : ''}>${CHECK}</button>
+      </div>`;
+    return `<article class="day${d === today ? ' today' : ''}${locked ? ' locked' : ''}" id="d-${d}">
+      <div class="dhead"><span class="dow">${esc(dow(d))}</span><span class="date">${esc(md(d))}</span>${pill}</div>
+      ${task('New Hifdh', e.hifdh_text, 'hifdh', e.hifdh_done)}
+      ${task('Revision', e.revision_text, 'revision', e.revision_done)}
+      ${locked ? '' : `<details class="note"${e.parent_note ? ' open' : ''}><summary>${e.parent_note ? 'Your note' : '+ Add a note for the teacher'}</summary>
+        <label class="sr" for="n-${d}">Note for ${esc(longDay(d))}</label>
+        <textarea class="inp" id="n-${d}" data-act="note" data-day="${d}" maxlength="500" placeholder="e.g. Struggled with ayah 4, will repeat tomorrow">${esc(e.parent_note || '')}</textarea></details>`}
+    </article>`;
+  }).join('');
+
+  $app.innerHTML = `<div class="wrap">${header()}
+    <section class="card hero">
+      <div><div class="kid">${esc(P.student.name)}</div>
+      <div class="sub">${P.student.class_name ? esc(P.student.class_name) + ' · ' : ''}${esc(longDay(days[0]))} – ${esc(longDay(days[days.length - 1]))}</div></div>
+      <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${days.length}" aria-valuenow="${done}" aria-label="Days completed"><i style="width:${pct}%"></i></div>
+      <div class="count">${done} of ${days.length} days complete</div>
+    </section>
+    <div class="howto">Each day, tap the box next to <b>New Hifdh</b> and <b>Revision</b> once your child has finished. Today's card has a gold border.</div>
+    <div class="days">${cards}</div>
+    <div class="foot">JazakumAllahu khayran for your support.<br><span class="ayah">“We have made the Qur'an easy to remember” — 54:17</span></div>
+  </div>`;
+  if (scrollToToday) document.getElementById('d-' + todayStr())?.scrollIntoView({ block: 'start' });
+}
+
+async function parentTick(btn) {
+  const d = btn.dataset.day, f = btn.dataset.field;
+  const e = P.entries[d] || (P.entries[d] = { day: d });
+  const key = f === 'hifdh' ? 'hifdh_done' : 'revision_done';
+  const next = !e[key];
+  e[key] = next; const y = window.scrollY; renderParent(false); window.scrollTo(0, y);
+  const args = { p_token: P.token, p_day: d, [f === 'hifdh' ? 'p_hifdh_done' : 'p_revision_done']: next };
+  const { error } = await sb.rpc('parent_update', args);
+  if (error) { e[key] = !next; renderParent(false); window.scrollTo(0, y); toast(error.message || 'Not saved — please try again', true); }
+  else if (e.hifdh_done && e.revision_done) toast('MashaAllah! ' + longDay(d) + ' complete');
+}
+async function parentNote(ta) {
+  const d = ta.dataset.day; const e = P.entries[d] || (P.entries[d] = { day: d });
+  const v = ta.value.trim(); if ((e.parent_note || '') === v) return;
+  const { error } = await sb.rpc('parent_update', { p_token: P.token, p_day: d, p_note: v });
+  if (error) return toast('Note not saved — please try again', true);
+  e.parent_note = v; toast('Note saved');
+}
+
+/* =======================================================================
+   TEACHER VIEW  (no #s=… in the address)
+   ======================================================================= */
+const T = { students: [], entries: {}, sid: null };
+const ek = (sid, d) => sid + '|' + d;
+
+async function teacherView() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return renderLogin();
+  const { data: me } = await sb.from('teachers').select('user_id').eq('user_id', session.user.id).maybeSingle();
+  if (!me) return screen(`<h2 style="color:var(--green);margin-top:0">Not a teacher account</h2><p class="muted">${esc(session.user.email)} is signed in but isn't on the teacher list. Add it in Supabase (see README, last step).</p><button class="btn ghost" data-act="logout">Sign out</button>`);
+  await loadTeacher();
+}
+
+function renderLogin(err) {
+  $app.innerHTML = `<div class="wrap" style="max-width:460px">${header()}
+    <form class="card" id="login" style="display:flex;flex-direction:column;gap:14px;margin-top:20px">
+      <h2 style="margin:0;color:var(--green)">Teacher sign in</h2>
+      <p class="muted small" style="margin:0">Parents: please use the private link your teacher sent on WhatsApp.</p>
+      <label class="fld">Email<input class="inp" type="email" name="email" autocomplete="username" required></label>
+      <label class="fld">Password<input class="inp" type="password" name="password" autocomplete="current-password" required></label>
+      ${err ? `<p style="color:#a12a1f;margin:0" role="alert">${esc(err)}</p>` : ''}
+      <button class="btn" type="submit">Sign in</button>
+    </form></div>`;
+  document.getElementById('login').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const f = new FormData(ev.target);
+    const { error } = await sb.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
+    if (error) return renderLogin('Email or password is not right.');
+    teacherView();
+  });
+}
+
+async function loadTeacher() {
+  const [p, s, e] = await Promise.all([
+    sb.from('program').select('*').eq('id', 1).single(),
+    sb.from('students').select('*').order('name'),
+    sb.from('entries').select('*').range(0, 9999)
+  ]);
+  if (p.error || s.error || e.error) return screen(`<p>Couldn't load data: ${esc((p.error || s.error || e.error).message)}</p><button class="btn" onclick="location.reload()">Try again</button>`);
+  state.program = p.data; T.students = s.data; T.entries = {};
+  for (const r of e.data) T.entries[ek(r.student_id, r.day)] = r;
+  renderTeacher();
+}
+
+function dotClass(e, d, today) {
+  let c = 'dot';
+  if (d > today) c += ' future';
+  else if (e?.hifdh_done && e?.revision_done) c += ' both';
+  else if (e?.hifdh_done || e?.revision_done) c += ' one';
+  if (d === today) c += ' today';
+  return c;
+}
+
+function renderTeacher() {
+  const days = dayList(state.program.start_date, state.program.end_date);
+  const today = todayStr();
+  const studentsDoneToday = T.students.filter((s) => { const e = T.entries[ek(s.id, today)]; return e?.hifdh_done && e?.revision_done; }).length;
+  const inRange = today >= days[0] && today <= days[days.length - 1];
+
+  const list = T.students.length ? T.students.map((s) => {
+    const full = days.filter((d) => { const e = T.entries[ek(s.id, d)]; return e?.hifdh_done && e?.revision_done; }).length;
+    return `<div class="srow">
+      <div class="who"><div class="nm">${esc(s.name)}</div><div class="muted small">${s.class_name ? esc(s.class_name) + ' · ' : ''}${full}/${days.length} days</div>
+        <div class="dots" style="margin-top:6px" aria-hidden="true">${days.map((d) => `<span class="${dotClass(T.entries[ek(s.id, d)], d, today)}" title="${esc(longDay(d))}"></span>`).join('')}</div></div>
+      <button class="btn sm ghost" data-act="open" data-sid="${s.id}">Homework</button>
+      <button class="btn sm wa" data-act="wa" data-sid="${s.id}">WhatsApp</button>
+    </div>`;
+  }).join('') : '<p class="muted">No students yet. Add your first one above.</p>';
+
+  const sel = T.students.find((s) => s.id === T.sid);
+  $app.innerHTML = `<div class="wrap wide">${header('<button class="btn sm ghost" data-act="logout">Sign out</button>')}
+    <div class="tgrid">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <section class="card">
+          <div class="stat">
+            <div><b>${T.students.length}</b><span class="small muted">students</span></div>
+            <div><b>${inRange ? studentsDoneToday : '–'}</b><span class="small muted">${inRange ? 'finished today' : 'break not on today'}</span></div>
+          </div>
+        </section>
+        <form class="card" id="add" style="display:flex;flex-direction:column;gap:12px">
+          <h2 style="margin:0;font-size:18px;color:var(--green)">Add a student</h2>
+          <label class="fld">Name<input class="inp" name="name" maxlength="80" required></label>
+          <label class="fld">Class (optional)<input class="inp" name="class_name" maxlength="40"></label>
+          <button class="btn" type="submit">Add student</button>
+        </form>
+        <section class="card">
+          <h2 style="margin:0 0 6px;font-size:18px;color:var(--green)">Students</h2>
+          <div class="legend" style="margin-bottom:6px"><span><i class="dot both"></i>Both done</span><span><i class="dot one"></i>One done</span><span><i class="dot"></i>Not done</span></div>
+          <div class="slist">${list}</div>
+        </section>
+      </div>
+      <div id="detail">${sel ? studentDetail(sel, days, today) : `<section class="card"><p class="muted" style="margin:0">Choose <b>Homework</b> next to a student to write their daily portions and see what their parents have ticked.</p></section>`}</div>
+    </div></div>`;
+
+  document.getElementById('add').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const f = new FormData(ev.target);
+    const row = { name: String(f.get('name')).trim(), class_name: String(f.get('class_name')).trim() || null };
+    if (!row.name) return;
+    const { data, error } = await sb.from('students').insert(row).select().single();
+    if (error) return toast(error.message, true);
+    T.students.push(data); T.students.sort((a, b) => a.name.localeCompare(b.name)); T.sid = data.id;
+    renderTeacher(); toast(`${data.name} added`);
+    document.getElementById('detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+function studentDetail(s, days, today) {
+  const rows = days.map((d, i) => {
+    const e = T.entries[ek(s.id, d)] || {};
+    const cell = (field, doneKey, ph) => `<div class="cell">
+        <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" value="${esc(e[field] || '')}" placeholder="${ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
+        <span class="ok${e[doneKey] ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>`;
+    return `<tr class="${d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
+      <td class="d"><small>${esc(dow(d))}</small>${esc(md(d))}</td>
+      <td data-l="New Hifdh">${cell('hifdh_text', 'hifdh_done', i === 0 ? 'e.g. Al-Mulk 1–5' : '')}</td>
+      <td data-l="Revision">${cell('revision_text', 'revision_done', i === 0 ? 'e.g. Juz 29, first half' : '')}${e.parent_note ? `<div class="pnote"><b>Parent:</b> ${esc(e.parent_note)}</div>` : ''}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="card">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+      <div style="flex:1 1 200px"><h2 style="margin:0;color:var(--green)">${esc(s.name)}</h2><div class="muted small">${s.class_name ? esc(s.class_name) : ''}</div></div>
+      <button class="btn sm wa" data-act="wa" data-sid="${s.id}">Send on WhatsApp</button>
+      <button class="btn sm ghost" data-act="copy" data-sid="${s.id}">Copy link</button>
+    </div>
+    <p class="muted small" style="margin:4px 0 14px">Type each day's portions — they save as you go. Ticks appear here when the parent marks them done.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="btn sm ghost" data-act="filldown" data-sid="${s.id}" data-field="revision_text">Copy first Revision to empty days</button>
+    </div>
+    <table class="ed"><thead><tr><th style="width:96px">Day</th><th>New Hifdh</th><th>Revision</th></tr></thead><tbody>${rows}</tbody></table>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <button class="btn sm ghost" data-act="relink" data-sid="${s.id}">Make a new link</button>
+      <button class="btn sm danger" data-act="remove" data-sid="${s.id}">Remove student</button>
+    </div>
+  </section>`;
+}
+
+async function savePortion(inp) {
+  const { sid, day, field } = inp.dataset; const v = inp.value.trim() || null;
+  const k = ek(sid, day); const cur = T.entries[k];
+  if ((cur?.[field] ?? null) === v) return;
+  const { data, error } = await sb.from('entries').upsert({ student_id: sid, day, [field]: v }, { onConflict: 'student_id,day' }).select().single();
+  if (error) return toast('Not saved: ' + error.message, true);
+  T.entries[k] = data; toast('Saved');
+}
+
+async function fillDown(sid, field) {
+  const days = dayList(state.program.start_date, state.program.end_date);
+  const first = days.map((d) => T.entries[ek(sid, d)]?.[field]).find(Boolean);
+  if (!first) return toast('Write the first Revision portion, then use this', true);
+  const rows = days.filter((d) => !T.entries[ek(sid, d)]?.[field]).map((d) => ({ student_id: sid, day: d, [field]: first }));
+  if (!rows.length) return toast('No empty days');
+  const { data, error } = await sb.from('entries').upsert(rows, { onConflict: 'student_id,day' }).select();
+  if (error) return toast(error.message, true);
+  for (const r of data) T.entries[ek(r.student_id, r.day)] = r;
+  renderTeacher(); toast(`Filled ${rows.length} days`);
+}
+
+/* ---------- events ---------- */
+$app.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act; const s = T.students.find((x) => x.id === b.dataset.sid);
+  if (act === 'tick') return parentTick(b);
+  if (act === 'logout') { await sb.auth.signOut(); return renderLogin(); }
+  if (act === 'open') { T.sid = s.id; renderTeacher(); document.getElementById('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (act === 'wa') return window.open('https://wa.me/?text=' + encodeURIComponent(waMessage(s.name, s.access_token)), '_blank', 'noopener');
+  if (act === 'copy') return copyText(parentLink(s.access_token));
+  if (act === 'filldown') return fillDown(b.dataset.sid, b.dataset.field);
+  if (act === 'relink') {
+    if (!confirm(`Make a new link for ${s.name}? The old link will stop working, so you'll need to send the new one.`)) return;
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const token = Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join('');
+    const { error } = await sb.from('students').update({ access_token: token }).eq('id', s.id);
+    if (error) return toast(error.message, true);
+    s.access_token = token; renderTeacher(); toast('New link ready — send it on WhatsApp');
+  }
+  if (act === 'remove') {
+    if (!confirm(`Remove ${s.name} and all their ticks? This can't be undone.`)) return;
+    const { error } = await sb.from('students').delete().eq('id', s.id);
+    if (error) return toast(error.message, true);
+    T.students = T.students.filter((x) => x.id !== s.id); T.sid = null; renderTeacher(); toast('Removed');
+  }
+});
+$app.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t.dataset.act === 'portion') savePortion(t);
+  if (t.dataset.act === 'note') parentNote(t);
+});
+
+/* ---------- start ---------- */
+function route() {
+  if (!configured) return screen(`<h2 style="color:var(--green);margin-top:0">Almost ready</h2><p class="muted">Open <b>index.html</b> and paste your Supabase URL and key into <b>CONFIG</b> at the top of the script. README.md has the steps.</p>`);
+  const m = location.hash.match(/^#s=([a-f0-9]{16,64})$/i);
+  if (m) parentView(m[1].toLowerCase()); else teacherView();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
