@@ -86,6 +86,13 @@
   .tick[aria-pressed="true"]{background:var(--green)}
   .tick[aria-pressed="true"] svg{opacity:1}
   .tick:disabled{border-color:#c4cfca;cursor:not-allowed}
+  .was{display:block;text-decoration:line-through;color:#7a8683;font-size:14px}
+  .now{display:block;font-weight:500}
+  .edited{display:inline-block;font-family:Outfit,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;background:#f6ecd6;color:var(--gold);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+  .editlink{font-size:14px;margin-top:6px;min-height:32px}
+  .editbox{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+  .editbtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pedit{font-size:12.5px;color:var(--gold);margin:4px 0 0}
   .note{margin-top:8px}
   .note summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px;padding:6px 0;list-style:none}
   .note summary::-webkit-details-marker{display:none}
@@ -237,7 +244,7 @@ const state = { program: null };
 /* =======================================================================
    PARENT VIEW  (#s=TOKEN)
    ======================================================================= */
-const P = { token: null, student: null, entries: {} };
+const P = { token: null, student: null, entries: {}, editing: null };
 
 async function parentView(token) {
   P.token = token;
@@ -269,13 +276,26 @@ function renderParent(scrollToToday) {
       : locked ? `<span class="pill">Opens ${esc(dow(d))}</span>` : '';
     const skip = (label, what) => `
       <div class="task"><div class="tx"><div class="tl">${label}</div><div class="tt none">${what}</div></div></div>`;
-    const task = (label, text, field, on) => `
+    const task = (label, text, field, on) => {
+      const actual = e[field + '_actual'];
+      const editing = P.editing === d + '|' + field;
+      const shown = actual
+        ? `<div class="tt"><span class="was">${text ? esc(text) : 'No portion set'}</span><span class="now">${esc(actual)}<span class="edited">Edited</span></span></div>`
+        : `<div class="tt${text ? '' : ' none'}">${text ? esc(text) : 'No portion written for this day'}</div>`;
+      const editor = locked ? '' : editing
+        ? `<div class="editbox"><label class="sr" for="ed-${d}-${field}">What ${label} was actually done</label>
+            <input class="inp" id="ed-${d}-${field}" data-act="edit-input" data-day="${d}" data-field="${field}" maxlength="200" value="${esc(actual || text || '')}" placeholder="What did your child actually do?">
+            <div class="editbtns"><button class="btn sm" data-act="edit-save" data-day="${d}" data-field="${field}">Save</button>
+            <button class="btn sm ghost" data-act="edit-cancel">Cancel</button>
+            ${actual ? `<button class="linkbtn" data-act="edit-clear" data-day="${d}" data-field="${field}">Undo edit</button>` : ''}</div></div>`
+        : `<button class="linkbtn editlink" data-act="edit-open" data-day="${d}" data-field="${field}">${actual ? 'Change what was done' : 'Did a different amount? Edit'}</button>`;
+      return `
       <div class="task">
-        <div class="tx"><div class="tl">${label}</div>
-          <div class="tt${text ? '' : ' none'}">${text ? esc(text) : 'No portion written for this day'}</div></div>
+        <div class="tx"><div class="tl">${label}</div>${shown}${editor}</div>
         <button class="tick" data-act="tick" data-day="${d}" data-field="${field}" aria-pressed="${on ? 'true' : 'false'}"
           aria-label="${label} for ${esc(longDay(d))}: ${on ? 'done' : 'not done'}" ${locked ? 'disabled' : ''}>${CHECK}</button>
       </div>`;
+    };
     return `<article class="day${d === today ? ' today' : ''}${locked ? ' locked' : ''}" id="d-${d}">
       <div class="dhead"><span class="dow">${esc(dow(d))}</span><span class="date">${esc(md(d))}</span>${pill}</div>
       ${off ? '<div class="offmsg">No homework today — enjoy your day off!</div>'
@@ -312,6 +332,25 @@ async function parentTick(btn) {
   if (error) { e[key] = !next; renderParent(false); window.scrollTo(0, y); toast(error.message || 'Not saved — please try again', true); }
   else if (isDone(e)) toast('MashaAllah! ' + longDay(d) + ' complete');
 }
+function rerenderParent() { const y = window.scrollY; renderParent(false); window.scrollTo(0, y); }
+function parentEditOpen(d, f) {
+  P.editing = d + '|' + f; rerenderParent();
+  const el = document.getElementById(`ed-${d}-${f}`); if (el) { el.focus(); el.select(); }
+}
+async function parentEditSave(d, f, clear) {
+  const e = P.entries[d] || (P.entries[d] = { day: d });
+  const assigned = (e[f + '_text'] || '').trim();
+  let v = clear ? '' : (document.getElementById(`ed-${d}-${f}`)?.value || '').trim();
+  if (v === assigned) v = '';                       // same as set: not an edit
+  const args = { p_token: P.token, p_day: d, ['p_' + f + '_actual']: v };
+  if (v) args['p_' + f + '_done'] = true;           // something was done
+  const { error } = await sb.rpc('parent_update', args);
+  if (error) return toast(error.message || 'Not saved — please try again', true);
+  e[f + '_actual'] = v || null; if (v) e[f + '_done'] = true;
+  P.editing = null; rerenderParent();
+  toast(v ? 'Saved — the teacher will see what was done' : 'Back to the set portion');
+}
+
 async function parentNote(ta) {
   const d = ta.dataset.day; const e = P.entries[d] || (P.entries[d] = { day: d });
   const v = ta.value.trim(); if ((e.parent_note || '') === v) return;
@@ -434,7 +473,7 @@ function studentDetail(s, days, today) {
     const e = T.entries[ek(s.id, d)] || {};
     const cell = (field, doneKey, ph, offNow) => `<div class="cell">
         <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${offNow ? 'disabled' : ''} value="${esc(offNow ? '' : e[field] || '')}" placeholder="${offNow ? (field === 'hifdh_text' ? 'No new Hifdh' : 'No revision') : ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
-        <span class="ok${e[doneKey] ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>`;
+        <span class="ok${e[doneKey] ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>${e[field.replace('_text', '_actual')] && !offNow ? `<p class="pedit"><b>Parent edited</b> · done: ${esc(e[field.replace('_text', '_actual')])}</p>` : ''}`;
     const flag = (f, label, on) => `<label class="offt"><input type="checkbox" data-act="flag" data-flag="${f}" data-sid="${s.id}" data-day="${d}" ${on ? 'checked' : ''}> ${label}</label>`;
     return `<tr class="${isOff(e) ? 'isoff' : d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
       <td class="d"><small>${esc(dow(d))}</small>${esc(md(d))}</td>
@@ -508,6 +547,10 @@ $app.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act; const s = T.students.find((x) => x.id === b.dataset.sid);
   if (act === 'tick') return parentTick(b);
+  if (act === 'edit-open') return parentEditOpen(b.dataset.day, b.dataset.field);
+  if (act === 'edit-cancel') { P.editing = null; return rerenderParent(); }
+  if (act === 'edit-save') return parentEditSave(b.dataset.day, b.dataset.field, false);
+  if (act === 'edit-clear') return parentEditSave(b.dataset.day, b.dataset.field, true);
   if (act === 'logout') { await sb.auth.signOut(); return renderLogin(); }
   if (act === 'open') { T.sid = s.id; renderTeacher(); document.getElementById('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (act === 'wa') return window.open('https://wa.me/?text=' + encodeURIComponent(waMessage(s.name, s.access_token)), '_blank', 'noopener');
@@ -527,6 +570,11 @@ $app.addEventListener('click', async (ev) => {
     if (error) return toast(error.message, true);
     T.students = T.students.filter((x) => x.id !== s.id); T.sid = null; renderTeacher(); toast('Removed');
   }
+});
+$app.addEventListener('keydown', (ev) => {
+  const t = ev.target;
+  if (t.dataset?.act === 'edit-input' && ev.key === 'Enter') { ev.preventDefault(); parentEditSave(t.dataset.day, t.dataset.field, false); }
+  if (t.dataset?.act === 'edit-input' && ev.key === 'Escape') { P.editing = null; rerenderParent(); }
 });
 $app.addEventListener('change', (ev) => {
   const t = ev.target;
