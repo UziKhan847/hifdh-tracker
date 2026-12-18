@@ -115,6 +115,17 @@
   .dot.both{background:var(--green)}
   .dot.future{background:#f1f4f2;outline:1px dashed #d3dcd7;outline-offset:-1px}
   .dot.today{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--gold-l)}
+  .dot.off{background:#fff;outline:1.5px solid var(--gold-l);outline-offset:-1.5px}
+  .pill.off{background:#fff;color:var(--gold);border:1.5px dashed var(--gold-l)}
+  .offmsg{margin-top:4px;padding:14px;background:var(--tint);border-radius:10px;text-align:center;font-family:Outfit,sans-serif;font-weight:600;color:var(--green)}
+  .tnote{margin-top:10px;background:var(--cream);border:1px solid var(--cream-line);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.4;word-break:break-word}
+  .tnote b,.plabel{display:block;font-family:Outfit,sans-serif;font-weight:600;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
+  .pblock{margin-top:12px}
+  .pblock .plabel{color:var(--green)}
+  .offt{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--gold);cursor:pointer;min-height:32px;margin-bottom:6px}
+  .offt input{width:18px;height:18px;accent-color:var(--gold-l)}
+  table.ed tr.isoff td{background:#fdfaf3}
+  table.ed tr.isoff .cell .inp{opacity:.45}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
   .legend span{display:inline-flex;gap:6px;align-items:center}
 
@@ -235,14 +246,17 @@ async function parentView(token) {
 function renderParent(scrollToToday) {
   const days = dayList(state.program.start_date, state.program.end_date);
   const today = todayStr();
-  const done = days.filter((d) => P.entries[d]?.hifdh_done && P.entries[d]?.revision_done).length;
-  const pct = Math.round((done / days.length) * 100);
+  const work = days.filter((d) => !P.entries[d]?.day_off);
+  const done = work.filter((d) => P.entries[d]?.hifdh_done && P.entries[d]?.revision_done).length;
+  const pct = work.length ? Math.round((done / work.length) * 100) : 0;
 
   const cards = days.map((d) => {
     const e = P.entries[d] || {};
     const locked = d > today;
     const complete = e.hifdh_done && e.revision_done;
-    const pill = complete ? '<span class="pill done">Done ✓</span>'
+    const off = !!e.day_off;
+    const pill = off ? '<span class="pill off">Day off</span>'
+      : complete ? '<span class="pill done">Done ✓</span>'
       : d === today ? '<span class="pill gold">Today</span>'
       : locked ? `<span class="pill">Opens ${esc(dow(d))}</span>` : '';
     const task = (label, text, field, on) => `
@@ -254,11 +268,11 @@ function renderParent(scrollToToday) {
       </div>`;
     return `<article class="day${d === today ? ' today' : ''}${locked ? ' locked' : ''}" id="d-${d}">
       <div class="dhead"><span class="dow">${esc(dow(d))}</span><span class="date">${esc(md(d))}</span>${pill}</div>
-      ${task('New Hifdh', e.hifdh_text, 'hifdh', e.hifdh_done)}
-      ${task('Revision', e.revision_text, 'revision', e.revision_done)}
-      ${locked ? '' : `<details class="note"${e.parent_note ? ' open' : ''}><summary>${e.parent_note ? 'Your note' : '+ Add a note for the teacher'}</summary>
-        <label class="sr" for="n-${d}">Note for ${esc(longDay(d))}</label>
-        <textarea class="inp" id="n-${d}" data-act="note" data-day="${d}" maxlength="500" placeholder="e.g. Struggled with ayah 4, will repeat tomorrow">${esc(e.parent_note || '')}</textarea></details>`}
+      ${off ? '<div class="offmsg">No homework today — enjoy your day off!</div>'
+        : task('New Hifdh', e.hifdh_text, 'hifdh', e.hifdh_done) + task('Revision', e.revision_text, 'revision', e.revision_done)}
+      ${e.teacher_note ? `<div class="tnote"><b>From the teacher</b>${esc(e.teacher_note)}</div>` : ''}
+      ${locked ? '' : `<div class="pblock"><label class="plabel" for="n-${d}">Note for the teacher (optional)</label>
+        <textarea class="inp" id="n-${d}" data-act="note" data-day="${d}" maxlength="500" placeholder="e.g. Struggled with ayah 4, will repeat tomorrow">${esc(e.parent_note || '')}</textarea></div>`}
     </article>`;
   }).join('');
 
@@ -266,10 +280,10 @@ function renderParent(scrollToToday) {
     <section class="card hero">
       <div><div class="kid">${esc(P.student.name)}</div>
       <div class="sub">${P.student.class_name ? esc(P.student.class_name) + ' · ' : ''}${esc(longDay(days[0]))} – ${esc(longDay(days[days.length - 1]))}</div></div>
-      <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${days.length}" aria-valuenow="${done}" aria-label="Days completed"><i style="width:${pct}%"></i></div>
-      <div class="count">${done} of ${days.length} days complete</div>
+      <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${work.length}" aria-valuenow="${done}" aria-label="Days completed"><i style="width:${pct}%"></i></div>
+      <div class="count">${done} of ${work.length} homework days complete</div>
     </section>
-    <div class="howto">Each day, tap the box next to <b>New Hifdh</b> and <b>Revision</b> once your child has finished. Today's card has a gold border.</div>
+    <div class="howto">Each day, tap the box next to <b>New Hifdh</b> and <b>Revision</b> once your child has finished. You can leave a note for the teacher under each day. Today's card has a gold border.</div>
     <div class="days">${cards}</div>
     <div class="foot">JazakumAllahu khayran for your support.<br><span class="ayah">“We have made the Qur'an easy to remember” — 54:17</span></div>
   </div>`;
@@ -304,7 +318,8 @@ const ek = (sid, d) => sid + '|' + d;
 async function teacherView() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return renderLogin();
-  const { data: me } = await sb.from('teachers').select('user_id').eq('user_id', session.user.id).maybeSingle();
+  const { data: me, error: meErr } = await sb.from('teachers').select('user_id').eq('user_id', session.user.id).maybeSingle();
+  if (meErr) return screen(`<h2 style="color:var(--green);margin-top:0">Couldn't check teacher access</h2><p class="muted">Supabase said: <b>${esc(meErr.message)}</b></p><p class="muted small">If it mentions "permission denied", run the grant lines from supabase.sql again in the SQL Editor.</p><button class="btn" onclick="location.reload()">Try again</button> <button class="btn ghost" data-act="logout">Sign out</button>`);
   if (!me) return screen(`<h2 style="color:var(--green);margin-top:0">Not a teacher account</h2><p class="muted">${esc(session.user.email)} is signed in but isn't on the teacher list. Add it in Supabase (see README, last step).</p><button class="btn ghost" data-act="logout">Sign out</button>`);
   await loadTeacher();
 }
@@ -341,7 +356,8 @@ async function loadTeacher() {
 
 function dotClass(e, d, today) {
   let c = 'dot';
-  if (d > today) c += ' future';
+  if (e?.day_off) c += ' off';
+  else if (d > today) c += ' future';
   else if (e?.hifdh_done && e?.revision_done) c += ' both';
   else if (e?.hifdh_done || e?.revision_done) c += ' one';
   if (d === today) c += ' today';
@@ -355,9 +371,10 @@ function renderTeacher() {
   const inRange = today >= days[0] && today <= days[days.length - 1];
 
   const list = T.students.length ? T.students.map((s) => {
-    const full = days.filter((d) => { const e = T.entries[ek(s.id, d)]; return e?.hifdh_done && e?.revision_done; }).length;
+    const sw = days.filter((d) => !T.entries[ek(s.id, d)]?.day_off);
+    const full = sw.filter((d) => { const e = T.entries[ek(s.id, d)]; return e?.hifdh_done && e?.revision_done; }).length;
     return `<div class="srow">
-      <div class="who"><div class="nm">${esc(s.name)}</div><div class="muted small">${s.class_name ? esc(s.class_name) + ' · ' : ''}${full}/${days.length} days</div>
+      <div class="who"><div class="nm">${esc(s.name)}</div><div class="muted small">${s.class_name ? esc(s.class_name) + ' · ' : ''}${full}/${sw.length} days</div>
         <div class="dots" style="margin-top:6px" aria-hidden="true">${days.map((d) => `<span class="${dotClass(T.entries[ek(s.id, d)], d, today)}" title="${esc(longDay(d))}"></span>`).join('')}</div></div>
       <button class="btn sm ghost" data-act="open" data-sid="${s.id}">Homework</button>
       <button class="btn sm wa" data-act="wa" data-sid="${s.id}">WhatsApp</button>
@@ -382,7 +399,7 @@ function renderTeacher() {
         </form>
         <section class="card">
           <h2 style="margin:0 0 6px;font-size:18px;color:var(--green)">Students</h2>
-          <div class="legend" style="margin-bottom:6px"><span><i class="dot both"></i>Both done</span><span><i class="dot one"></i>One done</span><span><i class="dot"></i>Not done</span></div>
+          <div class="legend" style="margin-bottom:6px"><span><i class="dot both"></i>Both done</span><span><i class="dot one"></i>One done</span><span><i class="dot off"></i>Day off</span><span><i class="dot"></i>Not done</span></div>
           <div class="slist">${list}</div>
         </section>
       </div>
@@ -405,12 +422,17 @@ function studentDetail(s, days, today) {
   const rows = days.map((d, i) => {
     const e = T.entries[ek(s.id, d)] || {};
     const cell = (field, doneKey, ph) => `<div class="cell">
-        <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" value="${esc(e[field] || '')}" placeholder="${ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
+        <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${e.day_off ? 'disabled' : ''} value="${esc(e[field] || '')}" placeholder="${ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
         <span class="ok${e[doneKey] ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>`;
-    return `<tr class="${d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
+    return `<tr class="${e.day_off ? 'isoff' : d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
       <td class="d"><small>${esc(dow(d))}</small>${esc(md(d))}</td>
       <td data-l="New Hifdh">${cell('hifdh_text', 'hifdh_done', i === 0 ? 'e.g. Al-Mulk 1–5' : '')}</td>
-      <td data-l="Revision">${cell('revision_text', 'revision_done', i === 0 ? 'e.g. Juz 29, first half' : '')}${e.parent_note ? `<div class="pnote"><b>Parent:</b> ${esc(e.parent_note)}</div>` : ''}</td>
+      <td data-l="Revision">${cell('revision_text', 'revision_done', i === 0 ? 'e.g. Juz 29, first half' : '')}</td>
+      <td data-l="Day off & comments">
+        <label class="offt"><input type="checkbox" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="day_off" ${e.day_off ? 'checked' : ''}> Day off</label>
+        <textarea class="inp" style="min-height:60px;padding:6px 10px;font-size:14px;line-height:1.35" rows="2" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="teacher_note" maxlength="500" placeholder="Comment for parents (optional)" aria-label="Teacher comment for ${esc(longDay(d))}">${esc(e.teacher_note || '')}</textarea>
+        ${e.parent_note ? `<div class="pnote"><b>Parent:</b> ${esc(e.parent_note)}</div>` : ''}
+      </td>
     </tr>`;
   }).join('');
   return `<section class="card">
@@ -423,7 +445,7 @@ function studentDetail(s, days, today) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
       <button class="btn sm ghost" data-act="filldown" data-sid="${s.id}" data-field="revision_text">Copy first Revision to empty days</button>
     </div>
-    <table class="ed"><thead><tr><th style="width:96px">Day</th><th>New Hifdh</th><th>Revision</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="ed"><thead><tr><th style="width:96px">Day</th><th>New Hifdh</th><th>Revision</th><th style="width:27%">Day off &amp; comments</th></tr></thead><tbody>${rows}</tbody></table>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <button class="btn sm ghost" data-act="relink" data-sid="${s.id}">Make a new link</button>
       <button class="btn sm danger" data-act="remove" data-sid="${s.id}">Remove student</button>
@@ -432,19 +454,23 @@ function studentDetail(s, days, today) {
 }
 
 async function savePortion(inp) {
-  const { sid, day, field } = inp.dataset; const v = inp.value.trim() || null;
+  const { sid, day, field } = inp.dataset;
+  const isBox = inp.type === 'checkbox';
+  const v = isBox ? inp.checked : (inp.value.trim() || null);
   const k = ek(sid, day); const cur = T.entries[k];
-  if ((cur?.[field] ?? null) === v) return;
+  if ((cur?.[field] ?? (isBox ? false : null)) === v) return;
   const { data, error } = await sb.from('entries').upsert({ student_id: sid, day, [field]: v }, { onConflict: 'student_id,day' }).select().single();
-  if (error) return toast('Not saved: ' + error.message, true);
-  T.entries[k] = data; toast('Saved');
+  if (error) { if (isBox) inp.checked = !v; return toast('Not saved: ' + error.message, true); }
+  T.entries[k] = data;
+  if (field === 'day_off') { renderTeacher(); toast(v ? 'Marked as a day off' : 'Day off removed'); }
+  else toast('Saved');
 }
 
 async function fillDown(sid, field) {
   const days = dayList(state.program.start_date, state.program.end_date);
   const first = days.map((d) => T.entries[ek(sid, d)]?.[field]).find(Boolean);
   if (!first) return toast('Write the first Revision portion, then use this', true);
-  const rows = days.filter((d) => !T.entries[ek(sid, d)]?.[field]).map((d) => ({ student_id: sid, day: d, [field]: first }));
+  const rows = days.filter((d) => !T.entries[ek(sid, d)]?.[field] && !T.entries[ek(sid, d)]?.day_off).map((d) => ({ student_id: sid, day: d, [field]: first }));
   if (!rows.length) return toast('No empty days');
   const { data, error } = await sb.from('entries').upsert(rows, { onConflict: 'student_id,day' }).select();
   if (error) return toast(error.message, true);
