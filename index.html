@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#075024">
-<title>Hifdh Homework · Hamilton Downtown Islamic School</title>
+<title>Hifdh Tracker · Hamilton Downtown Islamic School</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -204,6 +204,26 @@
   .dayopts input{width:18px;height:18px;accent-color:var(--green)}
   .hol{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #edf3ef}
   .hdrbtns{display:flex;gap:8px}
+  .sugbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .inp.sugg{border-style:dashed;border-color:var(--gold-l);background:#fffdf6}
+  .sugtag{font-size:12px;color:var(--gold);margin:3px 0 0}
+  .sugkey{border:1.5px dashed var(--gold-l);border-radius:6px;padding:0 6px;color:var(--gold);white-space:nowrap}
+  .pickbtn{flex-shrink:0;width:34px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--green)}
+  .pickbtn svg{width:18px;height:18px}
+  .pickbtn:disabled{opacity:.35;cursor:not-allowed}
+  dialog#picker{border:0;border-radius:16px;padding:0;width:min(640px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog#picker::backdrop{background:rgba(20,30,25,.45)}
+  .pk{padding:20px;display:flex;flex-direction:column;gap:10px}
+  .pkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--tint)}
+  .pkrow .inp{width:auto;flex:1 1 150px;min-height:40px;font-size:15px;padding:6px 8px}
+  .pkrow .inp.sm{flex:0 0 74px}
+  .pkrow select[data-k="mode"]{flex:0 0 140px}
+  .pkrow select[data-k="s"]{flex:1 1 140px}
+  .pkto{font-size:13px;color:var(--muted)}
+  .pkprev{background:var(--cream);border:1px solid var(--cream-line);border-radius:10px;padding:10px 12px;font-size:15px}
+  .pkprev b{display:block;font-family:Outfit,sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--gold);margin-bottom:3px}
+  form.plan{margin-top:18px;padding:16px;border:1px solid var(--cream-line);background:var(--cream);border-radius:12px}
+  select.inp{appearance:auto}
   @media (max-width:640px){
     .top{flex-wrap:wrap}
     .top .spacer{display:none}
@@ -226,6 +246,7 @@
 <div class="bar" aria-hidden="true"></div>
 <div id="app"></div>
 
+<script src="mushaf1405.js"></script>
 <script>
 /* =======================================================================
    SETTINGS — paste your two Supabase values here (see README.md)
@@ -259,6 +280,7 @@ const weekDays = (ws) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(ws, i));
 const weekLabel = (ws) => { const we = addDays(ws, 6); return fmt(ws, { month: 'short' }) === fmt(we, { month: 'short' }) ? `${md(ws)} – ${fmt(we, { day: 'numeric' })}` : `${md(ws)} – ${md(we)}`; };
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>';
 const LEFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
@@ -271,12 +293,21 @@ function setSchedule(program, holidays) {
 }
 const inRange = (d) => d >= S.program.start_date && (!S.program.end_date || d <= S.program.end_date);
 const clampDay = (d) => (d < S.program.start_date ? S.program.start_date : S.program.end_date && d > S.program.end_date ? S.program.end_date : d);
-function schedReason(d) {
+// e (optional) tells whose day it is, so a student's own days off count too.
+function stuDaysOff(sid) {
+  if (!sid) return [];
+  if (sid === 'me') return P.student?.days_off || [];
+  return T.students.find((x) => x.id === sid)?.days_off || [];
+}
+function schedReason(d, e) {
   if (S.holidays[d]) return S.holidays[d];
   if (S.program.weekdays_off.includes(wd(d))) return [0, 6].includes(wd(d)) ? 'Weekend' : 'Weekly day off';
+  if (e && stuDaysOff(e.student_id).includes(wd(d))) return `${WEEKDAY_NAMES[wd(d)]} off`;
   return null;
 }
-const sOff = (e, d) => !!schedReason(d) && !e?.schedule_on;
+// Homework the teacher typed on a day always stays, even if that day later becomes a day off.
+const hasTyped = (e) => !!((e?.hifdh_text && !e.hifdh_auto) || (e?.revision_text && !e.revision_auto));
+const sOff = (e, d) => !!schedReason(d, e) && !e?.schedule_on && !hasTyped(e);
 const eH = (e) => !!(e?.day_off || e?.no_hifdh);
 const eR = (e) => !!(e?.day_off || e?.no_revision);
 const hOff = (e, d) => eH(e) || sOff(e, d);
@@ -284,7 +315,7 @@ const rOff = (e, d) => eR(e) || sOff(e, d);
 const isOff = (e, d) => hOff(e, d) && rOff(e, d);
 const isDone = (e, d) => inRange(d) && !isOff(e, d) && (hOff(e, d) || !!e?.hifdh_done) && (rOff(e, d) || !!e?.revision_done);
 const anyDone = (e, d) => (!hOff(e, d) && !!e?.hifdh_done) || (!rOff(e, d) && !!e?.revision_done);
-const offLabel = (e, d) => (sOff(e, d) ? schedReason(d) : 'Day off');
+const offLabel = (e, d) => (sOff(e, d) ? schedReason(d, e) : 'Day off');
 function status(e, d, today) {
   if (!inRange(d)) return 'out';
   if (isOff(e, d)) return 'off';
@@ -320,7 +351,7 @@ function header(extra = '') {
   <header class="top">
     <img src="logo.svg" alt="${esc(CONFIG.SCHOOL)} logo">
     <div><div class="eyebrow">${esc(CONFIG.SCHOOL)} · ${esc(CONFIG.PROGRAM)}</div>
-    <h1>${esc(S.program?.title || 'Daily Hifdh Homework')}</h1></div>
+    <h1>${esc(S.program?.title || 'Hifdh Tracker')}</h1></div>
     <div class="spacer"></div>${extra}
   </header>`;
 }
@@ -340,7 +371,7 @@ function waMessage(name, token) {
    PARENT VIEW  (#s=TOKEN)
    ======================================================================= */
 const P = { token: null, student: null, entries: {}, sel: null, editing: null };
-const pe = (d) => P.entries[d];
+const pe = (d) => P.entries[d] || { student_id: 'me' };
 
 async function parentView(token) {
   P.token = token;
@@ -350,9 +381,9 @@ async function parentView(token) {
   if (!data) return screen(`<h2 style="color:var(--green);margin-top:0">This link isn't working</h2><p class="muted">It may have been replaced. Please ask your child's teacher to send you a new link on WhatsApp.</p>`);
   setSchedule(data.program, data.holidays);
   P.student = data.student; P.entries = {};
-  for (const e of data.entries) P.entries[e.day] = e;
+  for (const e of data.entries) P.entries[e.day] = { ...e, student_id: 'me' };
   P.sel = clampDay(todayStr());
-  document.title = `${P.student.name} · Hifdh Homework`;
+  document.title = `${P.student.name} · Hifdh Tracker`;
   renderParent();
 }
 
@@ -440,7 +471,7 @@ function rerenderParent() { const y = window.scrollY; renderParent(); window.scr
 
 async function parentTick(btn) {
   const d = btn.dataset.day, f = btn.dataset.field;
-  const e = P.entries[d] || (P.entries[d] = { day: d });
+  const e = P.entries[d] || (P.entries[d] = { day: d, student_id: 'me' });
   const key = f + '_done'; const next = !e[key];
   e[key] = next; rerenderParent();
   const { error } = await sb.rpc('parent_update', { p_token: P.token, p_day: d, ['p_' + key]: next });
@@ -452,7 +483,7 @@ function parentEditOpen(d, f) {
   const el = document.getElementById(`ed-${d}-${f}`); if (el) { el.focus(); el.select(); }
 }
 async function parentEditSave(d, f, clear) {
-  const e = P.entries[d] || (P.entries[d] = { day: d });
+  const e = P.entries[d] || (P.entries[d] = { day: d, student_id: 'me' });
   const assigned = (e[f + '_text'] || '').trim();
   let v = clear ? '' : (document.getElementById(`ed-${d}-${f}`)?.value || '').trim();
   if (v === assigned) v = '';                       // same as set: not an edit
@@ -465,7 +496,7 @@ async function parentEditSave(d, f, clear) {
   toast(v ? 'Saved — the teacher will see what was done' : 'Back to the set portion');
 }
 async function parentNote(ta) {
-  const d = ta.dataset.day; const e = P.entries[d] || (P.entries[d] = { day: d });
+  const d = ta.dataset.day; const e = P.entries[d] || (P.entries[d] = { day: d, student_id: 'me' });
   const v = ta.value.trim(); if ((e.parent_note || '') === v) return;
   const { error } = await sb.rpc('parent_update', { p_token: P.token, p_day: d, p_note: v });
   if (error) return toast('Note not saved — please try again', true);
@@ -477,7 +508,7 @@ async function parentNote(ta) {
    ======================================================================= */
 const T = { students: [], entries: {}, tab: 'today', day: null, sid: null, week: null };
 const ek = (sid, d) => sid + '|' + d;
-const te = (sid) => (d) => T.entries[ek(sid, d)];
+const te = (sid) => (d) => T.entries[ek(sid, d)] || { student_id: sid };
 
 async function teacherView() {
   const { data: { session } } = await sb.auth.getSession();
@@ -545,19 +576,23 @@ function dotsFor(sid, endDay, n) {
 
 // The three editable cells for one student on one day (used by Today and by the week view).
 function cellsFor(s, d, first) {
-  const e = T.entries[ek(s.id, d)] || {};
+  const e = T.entries[ek(s.id, d)] || { student_id: s.id };
   const cell = (field, doneKey, ph, offNow) => {
     const actual = e[field.replace('_text', '_actual')];
+    const auto = e[field.replace('_text', '_auto')] && e[field] && !offNow;
     return `<div class="cell">
-      <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${offNow ? 'disabled' : ''} value="${esc(offNow ? '' : e[field] || '')}" placeholder="${offNow ? (field === 'hifdh_text' ? 'No new Hifdh' : 'No revision') : ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(s.name)}, ${esc(longDay(d))}">
+      <input class="inp${auto ? ' sugg' : ''}" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${offNow ? 'disabled' : ''} value="${esc(offNow ? '' : e[field] || '')}" title="${esc(offNow ? '' : e[field] || '')}" placeholder="${offNow ? (field === 'hifdh_text' ? 'No new Hifdh' : 'No revision') : ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(s.name)}, ${esc(longDay(d))}">
+      <button type="button" class="pickbtn" data-act="pick-open" data-sid="${s.id}" data-day="${d}" data-field="${field}" ${offNow ? 'disabled' : ''} title="Choose from surah / page lists" aria-label="Choose ${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} from lists">${LIST}</button>
       <span class="ok${e[doneKey] && !offNow ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] && !offNow ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>
-      ${actual && !offNow ? `<p class="pedit"><b>Parent edited</b> · done: ${esc(actual)}</p>` : ''}`;
+      ${auto ? '<p class="sugtag">Suggested — edit if needed</p>' : ''}
+      ${actual && !offNow ? `<p class="pedit"><b>Parent edited</b> · done: ${esc(actual)}${field === 'hifdh_text' ? ` · <button class="linkbtn" data-act="replan" data-sid="${s.id}" data-day="${d}">Re-plan the following days</button>` : ''}</p>` : ''}`;
   };
   const flag = (f, label, on) => `<label class="offt"><input type="checkbox" data-act="flag" data-flag="${f}" data-sid="${s.id}" data-day="${d}" ${on ? 'checked' : ''}> ${label}</label>`;
-  const reason = schedReason(d);
+  const reason = schedReason(d, e);
   let opts = '';
-  if (reason) opts += `<div class="sched">${esc(reason)} · no homework</div>${flag('on', 'Give homework anyway', !!e.schedule_on)}`;
-  if (!reason || e.schedule_on) opts += `<div class="flags">${flag('h', 'No Hifdh', eH(e))}${flag('r', 'No Revision', eR(e))}${flag('off', 'Day off', eH(e) && eR(e))}</div>`;
+  if (reason && !hasTyped(e)) opts += `<div class="sched">${esc(reason)} · no homework</div>${flag('on', 'Give homework anyway', !!e.schedule_on)}`;
+  else if (reason) opts += `<div class="sched">${esc(reason)} · homework kept because it was set before</div>`;
+  if (!sOff(e, d)) opts += `<div class="flags">${flag('h', 'No Hifdh', eH(e))}${flag('r', 'No Revision', eR(e))}${flag('off', 'Day off', eH(e) && eR(e))}</div>`;
   return `
     <td data-l="New Hifdh">${cell('hifdh_text', 'hifdh_done', first ? 'e.g. Al-Mulk 1–5' : '', hOff(e, d))}</td>
     <td data-l="Revision">${cell('revision_text', 'revision_done', first ? 'e.g. Juz 29, first half' : '', rOff(e, d))}</td>
@@ -605,6 +640,7 @@ function todayTab() {
         <div><b>${withHw.length ? `${done} / ${withHw.length}` : '–'}</b><span class="small muted">${d > today ? 'have homework this day' : 'finished this day'}</span></div>
       </div>
     </section>
+    ${T.students.length ? `<div class="sugbar"><button class="btn sm" data-act="suggest-day">Suggest for empty boxes</button><span class="muted small">Fills this day's empty boxes for every student, carrying on from their last portion. <span class="sugkey">Dashed gold</span> = suggested.</span></div>` : ''}
     ${reason ? `<div class="notice"><b>${esc(reason)}</b> — no homework for anyone unless you tick <b>Give homework anyway</b> for a student.</div>` : ''}
     ${T.students.length ? `<section class="card"><table class="ed">${THEAD('Student')}<tbody>${rows}</tbody></table></section>`
       : `<section class="card"><p class="muted" style="margin:0">No students yet. Add them in the <button class="linkbtn" data-act="tab" data-tab="students">Students</button> tab.</p></section>`}`;
@@ -655,13 +691,51 @@ function studentWeek(s) {
       <button class="iconbtn" data-act="wk-next" aria-label="Next week">${RIGHT}</button>
       ${ws !== weekStart(today) ? '<button class="btn sm ghost" data-act="wk-this">This week</button>' : ''}
     </div>
-    <p class="muted small" style="margin:0 0 12px">Type portions — they save as you go. A tick appears when the parent marks it done.</p>
+    <div class="sugbar">
+      <button class="btn sm" data-act="suggest-week" data-sid="${s.id}">Suggest this week</button>
+      <button class="btn sm ghost" data-act="suggest-2w" data-sid="${s.id}">Suggest next 2 weeks</button>
+      <span class="muted small">Fills empty boxes only — anything you typed is never changed.</span>
+    </div>
+    <p class="muted small" style="margin:0 0 12px">Type portions — they save as you go. A tick appears when the parent marks it done. <span class="sugkey">Dashed gold</span> = suggested.</p>
     <table class="ed">${THEAD('Day')}<tbody>${rows}</tbody></table>
+    ${planForm(s)}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <button class="btn sm ghost" data-act="relink" data-sid="${s.id}">Make a new link</button>
       <button class="btn sm danger" data-act="remove" data-sid="${s.id}">Remove student</button>
     </div>
   </section>`;
+}
+
+const AMOUNTS = [['15', 'Whole page'], ['7.5', '½ page'], ['5', '⅓ page'], ['3.75', '¼ page'], ['30', '2 pages'], ['22.5', '1½ pages']];
+function planForm(s) {
+  const opts = Array.from({ length: 114 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${s.plan_surah === n ? 'selected' : ''}>${n}. ${esc(sName(n))} (${sCount(n)})</option>`).join('');
+  const lines = Number(s.plan_lines || 5);
+  const preset = s.plan_unit === 'page' && AMOUNTS.some(([v]) => Number(v) === lines) ? String(lines) : null;
+  const amt = s.plan_unit === 'page' ? (preset || 'lines') : 'ayah';
+  const n = amt === 'ayah' ? (s.plan_daily || 5) : amt === 'lines' ? lines : '';
+  const doff = s.days_off || [];
+  return `<form class="plan" id="plan" data-sid="${s.id}">
+    <h3 style="margin:0 0 4px;color:var(--green);font-size:16px">Suggestion settings for ${esc(s.name)}</h3>
+    <p class="muted small" style="margin:0 0 12px">New Hifdh carries on from the last portion (or what the parent says was actually done). Pages follow the 1405 Madani mushaf (15 lines); a portion always ends on a complete ayah. Revision covers what was newly memorised over the last few days.</p>
+    <div class="row">
+      <label class="fld">New Hifdh each day<select class="inp" name="amount" data-act="amount">
+        <option value="ayah" ${amt === 'ayah' ? 'selected' : ''}>A number of ayahs</option>
+        ${AMOUNTS.map(([v, l]) => `<option value="${v}" ${amt === v ? 'selected' : ''}>${l}</option>`).join('')}
+        <option value="lines" ${amt === 'lines' ? 'selected' : ''}>A number of lines</option></select></label>
+      <label class="fld" id="amount-n" ${amt === 'ayah' || amt === 'lines' ? '' : 'hidden'}>How many<input class="inp" type="number" name="amount_n" min="1" max="300" value="${n || 5}"></label>
+      <label class="fld">Revise the last … days<input class="inp" type="number" name="plan_rev_days" min="1" max="60" value="${s.plan_rev_days || 7}"></label>
+      <label class="fld">Order of surahs<select class="inp" name="plan_dir">
+        <option value="back" ${s.plan_dir !== 'forward' ? 'selected' : ''}>Backwards from An-Nas (Juz Amma first)</option>
+        <option value="forward" ${s.plan_dir === 'forward' ? 'selected' : ''}>Forwards from Al-Fatihah</option></select></label>
+    </div>
+    <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="fld" style="font-weight:600;font-size:14px;color:var(--green);margin-bottom:8px">${esc(s.name)}'s own days off</legend>
+      <div class="dayopts">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="doff" value="${d}" ${doff.includes(d) ? 'checked' : ''}>${WEEKDAY_NAMES[d].slice(0, 3)}</label>`).join('')}</div></fieldset>
+    <div class="row" style="margin-top:12px">
+      <label class="fld" style="flex:2 1 220px">Start at surah (only used if nothing is assigned yet)<select class="inp" name="plan_surah"><option value="">— choose —</option>${opts}</select></label>
+      <label class="fld">Ayah<input class="inp" type="number" name="plan_ayah" min="1" max="286" value="${s.plan_ayah || 1}"></label>
+      <button class="btn ghost" type="submit">Save settings</button>
+    </div>
+  </form>`;
 }
 
 function settingsTab() {
@@ -701,12 +775,26 @@ function bindForms() {
   });
   document.getElementById('settings')?.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const f = new FormData(ev.target);
-    const row = { title: String(f.get('title')).trim() || 'Daily Hifdh Homework', start_date: f.get('start_date'),
+    const row = { title: String(f.get('title')).trim() || 'Hifdh Tracker', start_date: f.get('start_date'),
                   weekdays_off: f.getAll('off').map(Number).sort() };
     const { data, error } = await sb.from('program').update(row).eq('id', 1).select().single();
     if (error) return toast(error.message, true);
     setSchedule(data, Object.entries(S.holidays).map(([day, name]) => ({ day, name })));
     T.day = clampDay(T.day); renderTeacher(); toast('Settings saved');
+  });
+  document.getElementById('plan')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const f = new FormData(ev.target); const sid = ev.target.dataset.sid;
+    const num = (k, lo, hi, dflt) => { const n = parseInt(f.get(k), 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+    const amt = f.get('amount');
+    const row = { plan_rev_days: num('plan_rev_days', 1, 60, 7), plan_dir: f.get('plan_dir') === 'forward' ? 'forward' : 'back',
+                  plan_surah: f.get('plan_surah') ? Number(f.get('plan_surah')) : null, days_off: f.getAll('doff').map(Number).sort() };
+    if (amt === 'ayah') Object.assign(row, { plan_unit: 'ayah', plan_daily: num('amount_n', 1, 300, 5) });
+    else if (amt === 'lines') Object.assign(row, { plan_unit: 'page', plan_lines: num('amount_n', 1, 150, 5) });
+    else Object.assign(row, { plan_unit: 'page', plan_lines: Number(amt) });
+    row.plan_ayah = row.plan_surah ? Math.min(num('plan_ayah', 1, 286, 1), sCount(row.plan_surah)) : null;
+    const { data, error } = await sb.from('students').update(row).eq('id', sid).select().single();
+    if (error) return toast(error.message, true);
+    Object.assign(T.students.find((x) => x.id === sid), data); renderTeacher(); toast('Suggestion settings saved');
   });
   document.getElementById('holiday')?.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const f = new FormData(ev.target);
@@ -721,9 +809,11 @@ async function savePortion(inp) {
   const { sid, day, field } = inp.dataset; const v = inp.value.trim() || null;
   const k = ek(sid, day); const cur = T.entries[k];
   if ((cur?.[field] ?? null) === v) return;
-  const { data, error } = await sb.from('entries').upsert({ student_id: sid, day, [field]: v }, { onConflict: 'student_id,day' }).select().single();
+  const row = { student_id: sid, day, [field]: v };
+  if (field === 'hifdh_text' || field === 'revision_text') row[field.replace('_text', '_auto')] = false;   // typed by the teacher
+  const { data, error } = await sb.from('entries').upsert(row, { onConflict: 'student_id,day' }).select().single();
   if (error) return toast('Not saved: ' + error.message, true);
-  T.entries[k] = data; toast('Saved');
+  T.entries[k] = data; inp.classList.remove('sugg'); inp.parentElement.parentElement.querySelector('.sugtag')?.remove(); toast('Saved');
 }
 async function saveFlag(box) {
   const { sid, day, flag } = box.dataset; const k = ek(sid, day); const cur = T.entries[k];
@@ -737,6 +827,302 @@ async function saveFlag(box) {
   const { data, error } = await sb.from('entries').upsert(row, { onConflict: 'student_id,day' }).select().single();
   if (error) { box.checked = !box.checked; return toast('Not saved: ' + error.message, true); }
   T.entries[k] = data; const y = window.scrollY; renderTeacher(); window.scrollTo(0, y); toast('Saved');
+}
+
+/* =======================================================================
+   QUR'AN DATA + SUGGESTIONS
+   Surah names (as written in portions) and ayah counts, Hafs numbering.
+   ======================================================================= */
+const SURAH = [null,
+  ['Al-Fatihah',7],['Al-Baqarah',286],['Ali Imran',200],['An-Nisa',176],['Al-Maidah',120],['Al-Anam',165],['Al-Araf',206],['Al-Anfal',75],['At-Tawbah',129],['Yunus',109],
+  ['Hud',123],['Yusuf',111],['Ar-Rad',43],['Ibrahim',52],['Al-Hijr',99],['An-Nahl',128],['Al-Isra',111],['Al-Kahf',110],['Maryam',98],['Ta-Ha',135],
+  ['Al-Anbiya',112],['Al-Hajj',78],['Al-Muminun',118],['An-Nur',64],['Al-Furqan',77],['Ash-Shuara',227],['An-Naml',93],['Al-Qasas',88],['Al-Ankabut',69],['Ar-Rum',60],
+  ['Luqman',34],['As-Sajdah',30],['Al-Ahzab',73],['Saba',54],['Fatir',45],['Ya-Sin',83],['As-Saffat',182],['Sad',88],['Az-Zumar',75],['Ghafir',85],
+  ['Fussilat',54],['Ash-Shura',53],['Az-Zukhruf',89],['Ad-Dukhan',59],['Al-Jathiyah',37],['Al-Ahqaf',35],['Muhammad',38],['Al-Fath',29],['Al-Hujurat',18],['Qaf',45],
+  ['Adh-Dhariyat',60],['At-Tur',49],['An-Najm',62],['Al-Qamar',55],['Ar-Rahman',78],['Al-Waqiah',96],['Al-Hadid',29],['Al-Mujadilah',22],['Al-Hashr',24],['Al-Mumtahanah',13],
+  ['As-Saff',14],['Al-Jumuah',11],['Al-Munafiqun',11],['At-Taghabun',18],['At-Talaq',12],['At-Tahrim',12],['Al-Mulk',30],['Al-Qalam',52],['Al-Haqqah',52],['Al-Maarij',44],
+  ['Nuh',28],['Al-Jinn',28],['Al-Muzzammil',20],['Al-Muddaththir',56],['Al-Qiyamah',40],['Al-Insan',31],['Al-Mursalat',50],['An-Naba',40],['An-Naziat',46],['Abasa',42],
+  ['At-Takwir',29],['Al-Infitar',19],['Al-Mutaffifin',36],['Al-Inshiqaq',25],['Al-Buruj',22],['At-Tariq',17],['Al-Ala',19],['Al-Ghashiyah',26],['Al-Fajr',30],['Al-Balad',20],
+  ['Ash-Shams',15],['Al-Layl',21],['Ad-Duha',11],['Ash-Sharh',8],['At-Tin',8],['Al-Alaq',19],['Al-Qadr',5],['Al-Bayyinah',8],['Az-Zalzalah',8],['Al-Adiyat',11],
+  ['Al-Qariah',11],['At-Takathur',8],['Al-Asr',3],['Al-Humazah',9],['Al-Fil',5],['Quraysh',4],['Al-Maun',7],['Al-Kawthar',3],['Al-Kafirun',6],['An-Nasr',3],
+  ['Al-Masad',5],['Al-Ikhlas',4],['Al-Falaq',5],['An-Nas',6]];
+const sName = (n) => SURAH[n][0];
+const sCount = (n) => SURAH[n][1];
+
+// Turn a typed surah name into a simple key, so "Surah al-Mulk", "Mulk" and "AL MULK" all match.
+function nameKey(t) {
+  let k = String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(surah|surat|sura|soorah|soora)\b/g, '').replace(/[^a-z]/g, '');
+  k = k.replace(/^(al|an|ar|as|at|ash|ad|adh|az|ath|aal|el)(?=[a-z]{3})/, '');
+  k = k.replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/ou/g, 'u').replace(/(.)\1+/g, '$1').replace(/(?<=a)h$/, '').replace(/y$/, 'i');
+  return k;
+}
+const SURAH_KEYS = (() => {
+  const m = new Map();
+  for (let n = 1; n <= 114; n++) m.set(nameKey(SURAH[n][0]), n);
+  const aliases = { 3: ['aal imran', 'al imran', 'imran'], 9: ['tawba', 'baraah'], 17: ['bani israil'], 19: ['mariam'], 20: ['taha'], 23: ['muminoon', 'muminun'],
+    36: ['yasin', 'yaseen'], 38: ['saad', 'suad'], 40: ['mumin'], 41: ['ha mim sajdah', 'fussilat'], 50: ['qaaf'], 67: ['tabarak', 'tabaraka'], 71: ['nooh'],
+    76: ['dahr', 'insaan'], 78: ['amma', 'nabaa'], 80: ['abasa'], 87: ['aala'], 94: ['inshirah', 'alam nashrah', 'sharh'], 98: ['bayyina'], 99: ['zilzal', 'zalzala'],
+    101: ['qaria'], 105: ['feel'], 106: ['quraish', 'qureish'], 107: ['maoon'], 108: ['kauthar', 'kausar', 'kawsar'], 109: ['kafiroon', 'kafirun'],
+    111: ['lahab', 'tabbat'], 112: ['ikhlaas', 'tawhid'], 113: ['falak'], 114: ['naas'] };
+  for (const [n, list] of Object.entries(aliases)) for (const a of list) m.set(nameKey(a), Number(n));
+  return m;
+})();
+function findSurah(t) {
+  const raw = String(t).trim();
+  if (/^\d{1,3}$/.test(raw)) { const n = Number(raw); return n >= 1 && n <= 114 ? n : null; }
+  const k = nameKey(raw); if (!k) return null;
+  if (SURAH_KEYS.has(k)) return SURAH_KEYS.get(k);
+  const close = [...SURAH_KEYS.entries()].filter(([key]) => k.length >= 4 && key.length >= 4 && editDistance(k, key) <= (k.length > 6 ? 2 : 1));
+  const ids = [...new Set(close.map(([, n]) => n))];
+  return ids.length === 1 ? ids[0] : null;
+}
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+// Read a portion like "Al-Mulk 1–5", "Mulk 6 to 10", "67:1-5", "An-Naba 35–40, An-Naziat 1–5" or just "Al-Fil".
+// Returns [{ s, a, b }] or null if any part can't be read.
+function parsePortion(text) {
+  if (!text || !String(text).trim()) return null;
+  text = String(text).replace(/\([^)]*\)/g, ' ');                 // drop "(p. 562, lines 3–7)"
+  const pm = text.trim().match(/^(?:page|pg\.?|p\.)\s*(\d{1,3})$/i);   // "Page 562" = the ayahs that begin on it
+  if (pm) { const r = pageAyahs(Number(pm[1]), 1, 15); return r ? segments(r[0], r[1]) : null; }
+  const parts = text.split(/\s*(?:,|;|\+|&|·|\band\b|\n)\s*/i).filter(Boolean);
+  const out = [];
+  for (let p of parts) {
+    p = p.replace(/\b(ayahs?|ayaat|ayat|ayas?|verses?|vv?\.?|from)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    let m = p.match(/^(\d{1,3})\s*:\s*(\d{1,3})(?:\s*(?:-|–|—|to)\s*(?:\d{1,3}\s*:\s*)?(\d{1,3}))?$/i);
+    let s, a, b;
+    if (m) { s = Number(m[1]); a = Number(m[2]); b = m[3] ? Number(m[3]) : a; }
+    else {
+      m = p.match(/^(.*?[a-z].*?)\s*(\d{1,3})?(?:\s*(?:-|–|—|to)\s*(\d{1,3}))?$/i);
+      if (!m) return null;
+      s = findSurah(m[1]); if (!s) return null;
+      if (m[2]) { a = Number(m[2]); b = m[3] ? Number(m[3]) : a; } else { a = 1; b = sCount(s); }
+    }
+    if (!s || s < 1 || s > 114) return null;
+    if (a > b) [a, b] = [b, a];
+    if (a < 1 || b > sCount(s)) return null;
+    out.push({ s, a, b });
+  }
+  return out.length ? out : null;
+}
+const portionText = (s, a, b) => (a === 1 && b === sCount(s) ? sName(s) : `${sName(s)} ${a}${b > a ? '–' + b : ''}`);
+
+// What the child actually covered that day: the parent's edit if there is one, else what was set.
+const coveredText = (e) => (e?.hifdh_actual || e?.hifdh_text || '');
+
+// Where the next New Hifdh portion starts, after finishing ayah `b` of surah `s`.
+function nextStart(s, b, dir) {
+  if (b < sCount(s)) return { s, a: b + 1 };
+  const ns = dir === 'forward' ? s + 1 : s - 1;
+  return ns >= 1 && ns <= 114 ? { s: ns, a: 1 } : null;
+}
+
+// Suggest New Hifdh for student `st` on day `d`, carrying on from the last day that has a portion.
+function suggestHifdh(st, d) {
+  const dir = st.plan_dir || 'back'; const daily = Math.max(1, st.plan_daily || 5);
+  const byPage = st.plan_unit === 'page'; const lines = Math.max(1, Number(st.plan_lines) || 5);
+  let start = null;
+  for (let i = 1, x = addDays(d, -1); i <= 180 && x >= S.program.start_date; i++, x = addDays(x, -1)) {
+    const e = T.entries[ek(st.id, x)];
+    if (!e || hOff(e, x) || !coveredText(e)) continue;
+    const parsed = parsePortion(coveredText(e));
+    if (!parsed) return { problem: `Couldn't read "${coveredText(e)}" on ${longDay(x)}. Retype it like "Al-Mulk 1–5", or set where to start.` };
+    const last = parsed[parsed.length - 1];
+    start = nextStart(last.s, last.b, dir);
+    if (!start) return { problem: `${st.name} has reached the end of the Qur'an in this direction — MashaAllah!` };
+    break;
+  }
+  if (!start) {
+    if (!st.plan_surah) return { problem: `Set where ${st.name} starts (surah and ayah) in their suggestion settings.` };
+    start = { s: st.plan_surah, a: Math.min(Math.max(1, st.plan_ayah || 1), sCount(st.plan_surah)) };
+  }
+  const i0 = ayIdx(start.s, start.a);
+  if (byPage) {
+    // Follow the page's own divisions (e.g. lines 1–5, 6–10, 11–15 for ⅓): end at the first division
+    // that gives at least most of the daily amount, and take every ayah that begins before it.
+    const u = lines <= 15 ? lines : (lines % 15 === 0 ? 15 : 7.5);
+    const marks = []; for (let k = 1; Math.round(u * k) < 15; k++) marks.push(Math.round(u * k)); marks.push(15);
+    const g0 = AY.start[i0]; const need = lines - u / 2; let target = AY.end[AY.end.length - 1];
+    outer: for (let p = pageOf(g0); p <= 604; p++) for (const l of marks) { const B = (p - 1) * 15 + l; if (B >= g0 && B - g0 + 1 >= need) { target = B; break outer; } }
+    let i1 = i0;
+    while (i1 + 1 < AY.start.length && AY.start[i1 + 1] <= target && (dir === 'forward' || ayAt(i1 + 1).s === start.s)) i1++;
+    return { text: rangeText(i0, i1) };
+  }
+  return { text: rangeText(i0, ayIdx(start.s, Math.min(start.a + daily - 1, sCount(start.s)))) };
+}
+
+// Suggest Revision for day `d`: everything newly memorised over the previous few days, grouped by surah.
+function suggestRevision(st, d) {
+  const days = Math.max(1, st.plan_rev_days || 7);
+  const seen = new Map();
+  for (let i = days; i >= 1; i--) {
+    const x = addDays(d, -i); if (x < S.program.start_date) continue;
+    const e = T.entries[ek(st.id, x)];
+    if (!e || hOff(e, x)) continue;
+    for (const p of parsePortion(coveredText(e)) || []) {
+      const cur = seen.get(p.s);
+      seen.set(p.s, cur ? { s: p.s, a: Math.min(cur.a, p.a), b: Math.max(cur.b, p.b) } : { ...p });
+    }
+  }
+  return [...seen.values()].map((p) => portionText(p.s, p.a, p.b)).join(', ');
+}
+
+// A box may be filled by a suggestion if it's empty, or still holds an earlier suggestion nobody has touched.
+// ---- 1405 Madani mushaf: where each ayah sits (running line = (page-1)*15 + line)
+const AY = (() => {
+  const d = M1405.d.split(',').map(Number), l = M1405.l.split(',').map(Number); const start = [], end = []; let g = 0;
+  d.forEach((x, i) => { g += x; start.push(g); end.push(g + l[i]); });
+  return { start, end };
+})();
+const FIRST = (() => { const f = [0, 0]; for (let n = 1; n <= 114; n++) f[n + 1] = f[n] + sCount(n); return f; })();
+const ayIdx = (s, a) => FIRST[s] + a - 1;
+function ayAt(i) { let lo = 1, hi = 114; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (FIRST[m] <= i) lo = m; else hi = m - 1; } return { s: lo, a: i - FIRST[lo] + 1 }; }
+const pageOf = (g) => Math.floor((g - 1) / 15) + 1;
+const lineOf = (g) => ((g - 1) % 15) + 1;
+function pageAyahs(p, l0, l1) {          // ayahs that begin on page p between lines l0 and l1
+  const lo = (p - 1) * 15 + l0, hi = (p - 1) * 15 + l1; let i0 = -1, i1 = -1;
+  for (let i = 0; i < AY.start.length && AY.start[i] <= hi; i++) if (AY.start[i] >= lo) { if (i0 < 0) i0 = i; i1 = i; }
+  return i0 < 0 ? null : [i0, i1];
+}
+function segments(i0, i1) {
+  const out = [];
+  for (let i = i0; i <= i1; i++) { const { s, a } = ayAt(i); const last = out[out.length - 1]; if (last && last.s === s) last.b = a; else out.push({ s, a, b: a }); }
+  return out;
+}
+function pageLabel(i0, i1) {
+  const g0 = AY.start[i0], g1 = AY.end[i1], p0 = pageOf(g0), p1 = pageOf(g1);
+  return p0 === p1 ? `p. ${p0}, lines ${lineOf(g0)}–${lineOf(g1)}` : `p. ${p0} line ${lineOf(g0)} – p. ${p1} line ${lineOf(g1)}`;
+}
+const rangeText = (i0, i1) => `${segments(i0, i1).map((p) => portionText(p.s, p.a, p.b)).join(', ')} (${pageLabel(i0, i1)})`;
+
+const canFill = (e, part) => !e?.[part + '_text'] || (e[part + '_auto'] && !e[part + '_done'] && !e[part + '_actual']);
+
+// Fill suggestions for one student over a list of days (oldest first). Each day builds on the one before.
+function planSuggestions(st, days, force) {
+  const rows = []; const problems = new Set();
+  for (const d of days) {
+    if (!inRange(d)) continue;
+    const k = ek(st.id, d); const e = T.entries[k] || { student_id: st.id };
+    const row = {};
+    if (!hOff(e, d) && (force ? !e.hifdh_done && !e.hifdh_actual : canFill(e, 'hifdh'))) {
+      const r = suggestHifdh(st, d);
+      if (r.text) { if (r.text !== e.hifdh_text || !e.hifdh_auto) Object.assign(row, { hifdh_text: r.text, hifdh_auto: true }); }
+      else if (r.problem) problems.add(r.problem);
+    }
+    T.entries[k] = { ...e, student_id: st.id, day: d, ...row };        // so the next day and revision see it
+    if (!rOff(e, d) && canFill(e, 'revision')) {
+      const r = suggestRevision(st, d);
+      if (r && (r !== e.revision_text || !e.revision_auto)) Object.assign(row, { revision_text: r, revision_auto: true });
+    }
+    T.entries[k] = { ...T.entries[k], ...row };
+    if (Object.keys(row).length) rows.push({ student_id: st.id, day: d, ...row });
+  }
+  return { rows, problems: [...problems] };
+}
+
+async function runSuggestions(list) {   // list: [{ st, days }]
+  const before = { ...T.entries };
+  let rows = [], problems = [];
+  for (const { st, days, force } of list) { const r = planSuggestions(st, days, force); rows = rows.concat(r.rows); problems = problems.concat(r.problems); }
+  if (rows.length) {
+    const { data, error } = await sb.from('entries').upsert(rows, { onConflict: 'student_id,day' }).select();
+    if (error) { T.entries = before; renderTeacher(); return toast('Not saved: ' + error.message, true); }
+    for (const r of data) T.entries[ek(r.student_id, r.day)] = r;
+  } else T.entries = before;
+  const y = window.scrollY; renderTeacher(); window.scrollTo(0, y);
+  if (problems.length) alert(problems.join('\n\n'));
+  toast(rows.length ? `Suggested ${rows.length} ${rows.length === 1 ? 'day' : 'days'} — check and edit as needed` : 'Nothing to fill — every box already has a portion');
+}
+
+/* ---------- portion picker (drop-downs) ---------- */
+const PARTS = [['whole', 'Whole page', 1, 15], ['h1', 'Top ½', 1, 8], ['h2', 'Bottom ½', 9, 15], ['t1', 'Top ⅓', 1, 5], ['t2', 'Middle ⅓', 6, 10],
+  ['t3', 'Bottom ⅓', 11, 15], ['q1', '1st ¼', 1, 4], ['q2', '2nd ¼', 5, 8], ['q3', '3rd ¼', 9, 11], ['q4', '4th ¼', 12, 15]];
+const PAGE_LABELS = (() => { const out = [null]; let i = 0;
+  for (let p = 1; p <= 604; p++) { while (i < AY.start.length && pageOf(AY.start[i]) < p) i++; out.push(`p. ${p} — ${sName(ayAt(Math.min(i, AY.start.length - 1)).s)}`); }
+  return out; })();
+const PK = { inp: null, rows: [] };
+function pickerRowRange(r) {
+  if (r.mode === 'page') { const [, , l0, l1] = PARTS.find((x) => x[0] === r.part) || PARTS[0]; return pageAyahs(r.p, l0, l1); }
+  return [ayIdx(r.s, Math.min(r.a, r.b)), ayIdx(r.s, Math.max(r.a, r.b))];
+}
+function pickerText() {
+  return PK.rows.map((r) => {
+    const rg = pickerRowRange(r); if (!rg) return '';
+    const label = r.mode === 'page' ? `p. ${r.p}${r.part === 'whole' ? '' : ', ' + PARTS.find((x) => x[0] === r.part)[1].toLowerCase()}` : pageLabel(rg[0], rg[1]);
+    return `${segments(rg[0], rg[1]).map((x) => portionText(x.s, x.a, x.b)).join(', ')} (${label})`;
+  }).filter(Boolean).join(', ');
+}
+function openPicker(sid, d, field) {
+  const inp = document.querySelector(`input[data-act="portion"][data-sid="${sid}"][data-day="${d}"][data-field="${field}"]`); if (!inp) return;
+  PK.inp = inp; const st = T.students.find((x) => x.id === sid);
+  let text = inp.value;
+  if (!text) text = field === 'hifdh_text' ? (suggestHifdh(st, d).text || '') : suggestRevision(st, d);
+  const parsed = parsePortion(text) || [];
+  PK.rows = parsed.length ? parsed.map((x) => ({ mode: 'ayah', s: x.s, a: x.a, b: x.b })) : [{ mode: 'ayah', s: 114, a: 1, b: sCount(114) }];
+  PK.title = `${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} · ${st.name} · ${longDay(d)}`;
+  let dlg = document.getElementById('picker');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'picker'; document.body.appendChild(dlg);
+    dlg.addEventListener('change', pickerChange); dlg.addEventListener('click', pickerClick);
+  }
+  renderPicker(); dlg.showModal();
+}
+function renderPicker() {
+  const opt = (v, l, sel) => `<option value="${v}" ${String(v) === String(sel) ? 'selected' : ''}>${esc(l)}</option>`;
+  const rows = PK.rows.map((r, i) => {
+    const mode = `<label class="sr" for="pk-m-${i}">Choose by</label><select class="inp" id="pk-m-${i}" data-i="${i}" data-k="mode">${opt('ayah', 'Surah & ayahs', r.mode)}${opt('page', 'Page', r.mode)}</select>`;
+    let body;
+    if (r.mode === 'page') {
+      body = `<select class="inp" data-i="${i}" data-k="p" aria-label="Page">${PAGE_LABELS.slice(1).map((l, j) => opt(j + 1, l, r.p)).join('')}</select>
+        <select class="inp" data-i="${i}" data-k="part" aria-label="Part of the page">${PARTS.map(([v, l]) => opt(v, l, r.part)).join('')}</select>`;
+    } else {
+      const n = sCount(r.s);
+      body = `<select class="inp" data-i="${i}" data-k="s" aria-label="Surah">${Array.from({ length: 114 }, (_, j) => opt(j + 1, `${j + 1}. ${sName(j + 1)}`, r.s)).join('')}</select>
+        <span class="pkto">ayah</span><select class="inp sm" data-i="${i}" data-k="a" aria-label="From ayah">${Array.from({ length: n }, (_, j) => opt(j + 1, j + 1, r.a)).join('')}</select>
+        <span class="pkto">to</span><select class="inp sm" data-i="${i}" data-k="b" aria-label="To ayah">${Array.from({ length: n }, (_, j) => opt(j + 1, j + 1, r.b)).join('')}</select>`;
+    }
+    return `<div class="pkrow">${mode}${body}${PK.rows.length > 1 ? `<button type="button" class="iconbtn" data-pk="del" data-i="${i}" aria-label="Remove this line">×</button>` : ''}</div>`;
+  }).join('');
+  const text = pickerText();
+  document.getElementById('picker').innerHTML = `<form method="dialog" class="pk">
+    <h2 style="margin:0 0 4px;color:var(--green);font-size:19px">${esc(PK.title)}</h2>
+    <p class="muted small" style="margin:0 0 12px">Pages follow the 1405 Madani mushaf. A page part includes every ayah that begins in it.</p>
+    ${rows}
+    <button type="button" class="btn sm ghost" data-pk="add">+ Add another surah or page</button>
+    <div class="pkprev"><b>Parents will see</b>${text ? esc(text) : '<i>Nothing begins on those lines — choose another part</i>'}</div>
+    <div class="editbtns" style="justify-content:flex-end"><button type="button" class="btn ghost" data-pk="cancel">Cancel</button><button type="button" class="btn" data-pk="use" ${text ? '' : 'disabled'}>Use this</button></div>
+  </form>`;
+}
+function pickerChange(ev) {
+  const t = ev.target; const i = Number(t.dataset.i); const k = t.dataset.k; if (!k) return;
+  const r = PK.rows[i];
+  if (k === 'mode') {
+    if (t.value === 'page' && r.mode !== 'page') { const rg = pickerRowRange(r); PK.rows[i] = { mode: 'page', p: rg ? pageOf(AY.start[rg[0]]) : 1, part: 'whole' }; }
+    if (t.value === 'ayah' && r.mode !== 'ayah') { const rg = pickerRowRange(r); const x = rg ? ayAt(rg[0]) : { s: 1, a: 1 }; PK.rows[i] = { mode: 'ayah', s: x.s, a: x.a, b: rg ? (ayAt(rg[1]).s === x.s ? ayAt(rg[1]).a : sCount(x.s)) : x.a }; }
+  } else if (k === 's') { r.s = Number(t.value); r.a = 1; r.b = sCount(r.s); }
+  else if (k === 'p') r.p = Number(t.value);
+  else if (k === 'part') r.part = t.value;
+  else { r[k] = Number(t.value); if (k === 'a' && r.b < r.a) r.b = r.a; if (k === 'b' && r.b < r.a) r.a = r.b; }
+  renderPicker(); document.querySelector(`#picker [data-i="${i}"][data-k="${k}"]`)?.focus();
+}
+function pickerClick(ev) {
+  const b = ev.target.closest('[data-pk]'); if (!b) return;
+  const dlg = document.getElementById('picker');
+  if (b.dataset.pk === 'cancel') return dlg.close();
+  if (b.dataset.pk === 'del') { PK.rows.splice(Number(b.dataset.i), 1); return renderPicker(); }
+  if (b.dataset.pk === 'add') {
+    const last = PK.rows[PK.rows.length - 1]; const rg = last && pickerRowRange(last);
+    const nx = rg && rg[1] + 1 < AY.start.length ? ayAt(rg[1] + 1) : { s: 1, a: 1 };
+    PK.rows.push({ mode: 'ayah', s: nx.s, a: nx.a, b: sCount(nx.s) }); return renderPicker();
+  }
+  if (b.dataset.pk === 'use') { const text = pickerText(); dlg.close(); if (!PK.inp || !text) return; PK.inp.value = text; PK.inp.title = text; savePortion(PK.inp); }
 }
 
 /* ---------- export ---------- */
@@ -787,6 +1173,23 @@ $app.addEventListener('click', async (ev) => {
   if (act === 'open') { T.sid = s.id; T.week = weekStart(clampDay(todayStr())); renderTeacher(); return window.scrollTo(0, 0); }
   if (act === 'back') { T.sid = null; return renderTeacher(); }
   if (act === 'export') return exportCsv();
+  if (act === 'pick-open') return openPicker(b.dataset.sid, b.dataset.day, b.dataset.field);
+  if (act === 'replan') {
+    const d0 = b.dataset.day; let days = [];
+    for (let i = 1; i <= 120; i++) {
+      const d = addDays(d0, i); if (!inRange(d)) break;
+      const e = T.entries[ek(s.id, d)]; if (e?.hifdh_done || e?.hifdh_actual) break;
+      days.push(d);
+    }
+    const lastSet = days.filter((d) => T.entries[ek(s.id, d)]?.hifdh_text).pop();
+    days = lastSet ? days.filter((d) => d <= lastSet) : [];
+    if (!days.length) return toast('No following days with a New Hifdh portion to re-plan');
+    if (!confirm(`Re-plan New Hifdh for ${s.name} on ${days.length} following ${days.length === 1 ? 'day' : 'days'} (${longDay(days[0])} – ${longDay(days[days.length - 1])}), carrying on from what was actually done?\n\nPortions you typed on those days will be replaced. Days already ticked are left alone.`)) return;
+    return runSuggestions([{ st: s, days, force: true }]);
+  }
+  if (act === 'suggest-day') return runSuggestions(T.students.map((st) => ({ st, days: [T.day] })));
+  if (act === 'suggest-week') return runSuggestions([{ st: s, days: weekDays(T.week).filter((d) => d >= todayStr()) }]);
+  if (act === 'suggest-2w') return runSuggestions([{ st: s, days: Array.from({ length: 14 }, (_, i) => addDays(todayStr(), i)) }]);
   if (act === 'wa') return window.open('https://wa.me/?text=' + encodeURIComponent(waMessage(s.name, s.access_token)), '_blank', 'noopener');
   if (act === 'copy') return copyText(parentLink(s.access_token));
   if (act === 'hol-del') {
@@ -820,6 +1223,7 @@ $app.addEventListener('change', (ev) => {
   if (t.dataset.act === 'portion') savePortion(t);
   if (t.dataset.act === 'flag') saveFlag(t);
   if (t.dataset.act === 'note') parentNote(t);
+  if (t.dataset.act === 'amount') { const n = document.getElementById('amount-n'); if (n) n.hidden = !(t.value === 'ayah' || t.value === 'lines'); }
   if (t.dataset.act === 'day-jump' && t.value) { T.day = clampDay(t.value); renderTeacher(); }
 });
 
