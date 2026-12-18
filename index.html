@@ -122,10 +122,12 @@
   .tnote b,.plabel{display:block;font-family:Outfit,sans-serif;font-weight:600;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
   .pblock{margin-top:12px}
   .pblock .plabel{color:var(--green)}
-  .offt{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--gold);cursor:pointer;min-height:32px;margin-bottom:6px}
+  .flags{display:flex;flex-wrap:wrap;gap:2px 14px;margin-bottom:6px}
+  .offt{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13.5px;color:var(--gold);cursor:pointer;min-height:32px;white-space:nowrap}
   .offt input{width:18px;height:18px;accent-color:var(--gold-l)}
   table.ed tr.isoff td{background:#fdfaf3}
   table.ed tr.isoff .cell .inp{opacity:.45}
+  .cell .inp:disabled{opacity:.5;background:#f4f6f5;font-style:italic}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);align-items:center}
   .legend span{display:inline-flex;gap:6px;align-items:center}
 
@@ -194,6 +196,12 @@ const dow = (d) => fmt(d, { weekday: 'short' });
 const md = (d) => fmt(d, { month: 'short', day: 'numeric' });
 const longDay = (d) => fmt(d, { weekday: 'short', month: 'short', day: 'numeric' });
 const isWeekend = (d) => [0, 6].includes(asDate(d).getUTCDay());
+// A day's two tasks: each can be switched off ("No Hifdh" / "No Revision"). Both off = day off.
+const hOff = (e) => !!(e?.day_off || e?.no_hifdh);
+const rOff = (e) => !!(e?.day_off || e?.no_revision);
+const isOff = (e) => hOff(e) && rOff(e);
+const isDone = (e) => !isOff(e) && (hOff(e) || !!e?.hifdh_done) && (rOff(e) || !!e?.revision_done);
+const anyDone = (e) => (!hOff(e) && !!e?.hifdh_done) || (!rOff(e) && !!e?.revision_done);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 let toastTimer;
@@ -246,19 +254,21 @@ async function parentView(token) {
 function renderParent(scrollToToday) {
   const days = dayList(state.program.start_date, state.program.end_date);
   const today = todayStr();
-  const work = days.filter((d) => !P.entries[d]?.day_off);
-  const done = work.filter((d) => P.entries[d]?.hifdh_done && P.entries[d]?.revision_done).length;
+  const work = days.filter((d) => !isOff(P.entries[d]));
+  const done = work.filter((d) => isDone(P.entries[d])).length;
   const pct = work.length ? Math.round((done / work.length) * 100) : 0;
 
   const cards = days.map((d) => {
     const e = P.entries[d] || {};
     const locked = d > today;
-    const complete = e.hifdh_done && e.revision_done;
-    const off = !!e.day_off;
+    const complete = isDone(e);
+    const off = isOff(e);
     const pill = off ? '<span class="pill off">Day off</span>'
       : complete ? '<span class="pill done">Done ✓</span>'
       : d === today ? '<span class="pill gold">Today</span>'
       : locked ? `<span class="pill">Opens ${esc(dow(d))}</span>` : '';
+    const skip = (label, what) => `
+      <div class="task"><div class="tx"><div class="tl">${label}</div><div class="tt none">${what}</div></div></div>`;
     const task = (label, text, field, on) => `
       <div class="task">
         <div class="tx"><div class="tl">${label}</div>
@@ -269,7 +279,8 @@ function renderParent(scrollToToday) {
     return `<article class="day${d === today ? ' today' : ''}${locked ? ' locked' : ''}" id="d-${d}">
       <div class="dhead"><span class="dow">${esc(dow(d))}</span><span class="date">${esc(md(d))}</span>${pill}</div>
       ${off ? '<div class="offmsg">No homework today — enjoy your day off!</div>'
-        : task('New Hifdh', e.hifdh_text, 'hifdh', e.hifdh_done) + task('Revision', e.revision_text, 'revision', e.revision_done)}
+        : (hOff(e) ? skip('New Hifdh', 'No new Hifdh today') : task('New Hifdh', e.hifdh_text, 'hifdh', e.hifdh_done))
+          + (rOff(e) ? skip('Revision', 'No revision today') : task('Revision', e.revision_text, 'revision', e.revision_done))}
       ${e.teacher_note ? `<div class="tnote"><b>From the teacher</b>${esc(e.teacher_note)}</div>` : ''}
       ${locked ? '' : `<div class="pblock"><label class="plabel" for="n-${d}">Note for the teacher (optional)</label>
         <textarea class="inp" id="n-${d}" data-act="note" data-day="${d}" maxlength="500" placeholder="e.g. Struggled with ayah 4, will repeat tomorrow">${esc(e.parent_note || '')}</textarea></div>`}
@@ -299,7 +310,7 @@ async function parentTick(btn) {
   const args = { p_token: P.token, p_day: d, [f === 'hifdh' ? 'p_hifdh_done' : 'p_revision_done']: next };
   const { error } = await sb.rpc('parent_update', args);
   if (error) { e[key] = !next; renderParent(false); window.scrollTo(0, y); toast(error.message || 'Not saved — please try again', true); }
-  else if (e.hifdh_done && e.revision_done) toast('MashaAllah! ' + longDay(d) + ' complete');
+  else if (isDone(e)) toast('MashaAllah! ' + longDay(d) + ' complete');
 }
 async function parentNote(ta) {
   const d = ta.dataset.day; const e = P.entries[d] || (P.entries[d] = { day: d });
@@ -356,10 +367,10 @@ async function loadTeacher() {
 
 function dotClass(e, d, today) {
   let c = 'dot';
-  if (e?.day_off) c += ' off';
+  if (isOff(e)) c += ' off';
   else if (d > today) c += ' future';
-  else if (e?.hifdh_done && e?.revision_done) c += ' both';
-  else if (e?.hifdh_done || e?.revision_done) c += ' one';
+  else if (isDone(e)) c += ' both';
+  else if (anyDone(e)) c += ' one';
   if (d === today) c += ' today';
   return c;
 }
@@ -367,12 +378,12 @@ function dotClass(e, d, today) {
 function renderTeacher() {
   const days = dayList(state.program.start_date, state.program.end_date);
   const today = todayStr();
-  const studentsDoneToday = T.students.filter((s) => { const e = T.entries[ek(s.id, today)]; return e?.hifdh_done && e?.revision_done; }).length;
+  const studentsDoneToday = T.students.filter((s) => { const e = T.entries[ek(s.id, today)]; return isDone(e); }).length;
   const inRange = today >= days[0] && today <= days[days.length - 1];
 
   const list = T.students.length ? T.students.map((s) => {
-    const sw = days.filter((d) => !T.entries[ek(s.id, d)]?.day_off);
-    const full = sw.filter((d) => { const e = T.entries[ek(s.id, d)]; return e?.hifdh_done && e?.revision_done; }).length;
+    const sw = days.filter((d) => !isOff(T.entries[ek(s.id, d)]));
+    const full = sw.filter((d) => isDone(T.entries[ek(s.id, d)])).length;
     return `<div class="srow">
       <div class="who"><div class="nm">${esc(s.name)}</div><div class="muted small">${s.class_name ? esc(s.class_name) + ' · ' : ''}${full}/${sw.length} days</div>
         <div class="dots" style="margin-top:6px" aria-hidden="true">${days.map((d) => `<span class="${dotClass(T.entries[ek(s.id, d)], d, today)}" title="${esc(longDay(d))}"></span>`).join('')}</div></div>
@@ -421,15 +432,16 @@ function renderTeacher() {
 function studentDetail(s, days, today) {
   const rows = days.map((d, i) => {
     const e = T.entries[ek(s.id, d)] || {};
-    const cell = (field, doneKey, ph) => `<div class="cell">
-        <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${e.day_off ? 'disabled' : ''} value="${esc(e[field] || '')}" placeholder="${ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
+    const cell = (field, doneKey, ph, offNow) => `<div class="cell">
+        <input class="inp" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="${field}" maxlength="200" ${offNow ? 'disabled' : ''} value="${esc(offNow ? '' : e[field] || '')}" placeholder="${offNow ? (field === 'hifdh_text' ? 'No new Hifdh' : 'No revision') : ph}" aria-label="${field === 'hifdh_text' ? 'New Hifdh' : 'Revision'} for ${esc(longDay(d))}">
         <span class="ok${e[doneKey] ? ' on' : ''}" title="${e[doneKey] ? 'Parent ticked done' : 'Not ticked yet'}">${e[doneKey] ? CHECK : ''}<span class="sr">${e[doneKey] ? 'done' : 'not done'}</span></span></div>`;
-    return `<tr class="${e.day_off ? 'isoff' : d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
+    const flag = (f, label, on) => `<label class="offt"><input type="checkbox" data-act="flag" data-flag="${f}" data-sid="${s.id}" data-day="${d}" ${on ? 'checked' : ''}> ${label}</label>`;
+    return `<tr class="${isOff(e) ? 'isoff' : d === today ? 'istoday' : isWeekend(d) ? 'wk' : ''}">
       <td class="d"><small>${esc(dow(d))}</small>${esc(md(d))}</td>
-      <td data-l="New Hifdh">${cell('hifdh_text', 'hifdh_done', i === 0 ? 'e.g. Al-Mulk 1–5' : '')}</td>
-      <td data-l="Revision">${cell('revision_text', 'revision_done', i === 0 ? 'e.g. Juz 29, first half' : '')}</td>
-      <td data-l="Day off & comments">
-        <label class="offt"><input type="checkbox" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="day_off" ${e.day_off ? 'checked' : ''}> Day off</label>
+      <td data-l="New Hifdh">${cell('hifdh_text', 'hifdh_done', i === 0 ? 'e.g. Al-Mulk 1–5' : '', hOff(e))}</td>
+      <td data-l="Revision">${cell('revision_text', 'revision_done', i === 0 ? 'e.g. Juz 29, first half' : '', rOff(e))}</td>
+      <td data-l="No homework & comments">
+        <div class="flags">${flag('h', 'No Hifdh', hOff(e))}${flag('r', 'No Revision', rOff(e))}${flag('off', 'Day off', isOff(e))}</div>
         <textarea class="inp" style="min-height:60px;padding:6px 10px;font-size:14px;line-height:1.35" rows="2" data-act="portion" data-sid="${s.id}" data-day="${d}" data-field="teacher_note" maxlength="500" placeholder="Comment for parents (optional)" aria-label="Teacher comment for ${esc(longDay(d))}">${esc(e.teacher_note || '')}</textarea>
         ${e.parent_note ? `<div class="pnote"><b>Parent:</b> ${esc(e.parent_note)}</div>` : ''}
       </td>
@@ -441,11 +453,11 @@ function studentDetail(s, days, today) {
       <button class="btn sm wa" data-act="wa" data-sid="${s.id}">Send on WhatsApp</button>
       <button class="btn sm ghost" data-act="copy" data-sid="${s.id}">Copy link</button>
     </div>
-    <p class="muted small" style="margin:4px 0 14px">Type each day's portions — they save as you go. Ticks appear here when the parent marks them done.</p>
+    <p class="muted small" style="margin:4px 0 14px">Type each day's portions — they save as you go. Ticks appear here when the parent marks them done. Tick <b>No Hifdh</b> or <b>No Revision</b> to skip one part of a day, or <b>Day off</b> to skip both.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
       <button class="btn sm ghost" data-act="filldown" data-sid="${s.id}" data-field="revision_text">Copy first Revision to empty days</button>
     </div>
-    <table class="ed"><thead><tr><th style="width:96px">Day</th><th>New Hifdh</th><th>Revision</th><th style="width:27%">Day off &amp; comments</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="ed"><thead><tr><th style="width:96px">Day</th><th>New Hifdh</th><th>Revision</th><th style="width:30%">No homework &amp; comments</th></tr></thead><tbody>${rows}</tbody></table>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
       <button class="btn sm ghost" data-act="relink" data-sid="${s.id}">Make a new link</button>
       <button class="btn sm danger" data-act="remove" data-sid="${s.id}">Remove student</button>
@@ -462,15 +474,28 @@ async function savePortion(inp) {
   const { data, error } = await sb.from('entries').upsert({ student_id: sid, day, [field]: v }, { onConflict: 'student_id,day' }).select().single();
   if (error) { if (isBox) inp.checked = !v; return toast('Not saved: ' + error.message, true); }
   T.entries[k] = data;
-  if (field === 'day_off') { renderTeacher(); toast(v ? 'Marked as a day off' : 'Day off removed'); }
-  else toast('Saved');
+  toast('Saved');
+}
+
+async function saveFlag(box) {
+  const { sid, day, flag } = box.dataset; const k = ek(sid, day); const cur = T.entries[k];
+  let h = hOff(cur), r = rOff(cur);
+  if (flag === 'h') h = box.checked;
+  else if (flag === 'r') r = box.checked;
+  else { h = box.checked; r = box.checked; }
+  const row = { student_id: sid, day, no_hifdh: h, no_revision: r, day_off: h && r };
+  const { data, error } = await sb.from('entries').upsert(row, { onConflict: 'student_id,day' }).select().single();
+  if (error) { box.checked = !box.checked; return toast('Not saved: ' + error.message, true); }
+  T.entries[k] = data; renderTeacher();
+  toast(h && r ? 'Marked as a day off' : h ? 'No new Hifdh that day' : r ? 'No revision that day' : 'Both parts back on');
 }
 
 async function fillDown(sid, field) {
   const days = dayList(state.program.start_date, state.program.end_date);
   const first = days.map((d) => T.entries[ek(sid, d)]?.[field]).find(Boolean);
   if (!first) return toast('Write the first Revision portion, then use this', true);
-  const rows = days.filter((d) => !T.entries[ek(sid, d)]?.[field] && !T.entries[ek(sid, d)]?.day_off).map((d) => ({ student_id: sid, day: d, [field]: first }));
+  const skipped = field === 'revision_text' ? rOff : hOff;
+  const rows = days.filter((d) => !T.entries[ek(sid, d)]?.[field] && !skipped(T.entries[ek(sid, d)])).map((d) => ({ student_id: sid, day: d, [field]: first }));
   if (!rows.length) return toast('No empty days');
   const { data, error } = await sb.from('entries').upsert(rows, { onConflict: 'student_id,day' }).select();
   if (error) return toast(error.message, true);
@@ -506,6 +531,7 @@ $app.addEventListener('click', async (ev) => {
 $app.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.dataset.act === 'portion') savePortion(t);
+  if (t.dataset.act === 'flag') saveFlag(t);
   if (t.dataset.act === 'note') parentNote(t);
 });
 
