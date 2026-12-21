@@ -1048,7 +1048,8 @@ function settingsTab() {
         <div class="dayopts">
           <label><input type="radio" name="move_mode" value="auto" ${S.program.move_mode !== 'ask' ? 'checked' : ''}>Move forward automatically</label>
           <label><input type="radio" name="move_mode" value="ask" ${S.program.move_mode === 'ask' ? 'checked' : ''}>I'll move it myself</label></div>
-        <p class="muted small" style="margin:8px 0 0">Automatic: any part not ticked by the end of its day moves to the next homework day, and what you set after it shifts along by one day. You can always undo a move or mark a day done. Days before ${esc(longDay(S.program.move_from || todayStr()))} are never moved automatically.</p></fieldset>
+        <label class="fld" style="margin-top:10px">Move unfinished homework from<input class="inp" type="date" name="move_from" value="${S.program.move_from || S.program.start_date}"></label>
+        <p class="muted small" style="margin:8px 0 0">Automatic: any part not ticked by the end of its day moves to the next homework day, and what you set after it shifts along by one day. Unfinished days from the date above onwards are moved; earlier days keep their red ✕. Before moving old days, mark done any days the student did finish. You can always undo a move or mark a day done.</p></fieldset>
       <button class="btn" type="submit">Save</button>
     </form>
     <section class="card" style="align-self:start">
@@ -1077,12 +1078,13 @@ function bindForms() {
     ev.preventDefault(); const f = new FormData(ev.target);
     const row = { school: f.get('school') || 'custom', school_name: String(f.get('school_name')).trim() || null,
                   title: String(f.get('title')).trim() || 'Hifdh Tracker', start_date: f.get('start_date'),
-                  weekdays_off: f.getAll('off').map(Number).sort(), move_mode: f.get('move_mode') === 'ask' ? 'ask' : 'auto' };
+                  weekdays_off: f.getAll('off').map(Number).sort(), move_mode: f.get('move_mode') === 'ask' ? 'ask' : 'auto',
+                  move_from: f.get('move_from') || f.get('start_date') };
     if (row.school === 'custom' && !row.school_name) return toast('Type your school\'s name for "Another school"', true);
     const { data, error } = await sb.from('teacher_settings').update(row).eq('teacher_id', T.uid).select().single();
     if (error) return toast(error.message, true);
     setSchedule(data, Object.entries(S.holidays).map(([day, name]) => ({ day, name })));
-    T.welcome = false; T.day = clampDay(T.day); renderTeacher(); toast('Settings saved');
+    T.welcome = false; T.day = clampDay(T.day); await loadTeacher(); toast('Settings saved');
   });
   document.getElementById('holiday')?.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const f = new FormData(ev.target);
