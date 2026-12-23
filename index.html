@@ -1144,13 +1144,28 @@ async function unmoveIfNeeded(sid, day, p) {
   return true;
 }
 async function teacherSetDone(sid, day, parts, v) {
-  let unmoved = false;
-  if (v) for (const p of parts) { if (T.entries[ek(sid, day)]?.[p + '_moved_to']) { if (!(await unmoveIfNeeded(sid, day, p))) return; unmoved = true; } }
-  const row = {}; for (const p of parts) row[p + '_done'] = v;
+  let unmoved = false, detached = false; const row = {};
+  if (v) for (const p of parts) {
+    const e = T.entries[ek(sid, day)]; const mv = e?.[p + '_moved_to']; if (!mv) continue;
+    const here = (e[p + '_text'] || '').trim();
+    const there = (T.entries[ek(sid, mv)]?.[p + '_text'] || '').trim();
+    if (here !== there) {
+      // This day's portion was changed, so it's different homework: mark it done on its own.
+      // The moved homework stays where it went (done or not), and nothing shifts back.
+      row[p + '_moved_to'] = null; detached = true; continue;
+    }
+    if (T.entries[ek(sid, mv)]?.[p + '_done']) {
+      alert(`${TASK_LABEL[p]} "${here}" was already marked done on ${longDay(mv)}, where it was moved.\n\nIf the child did something else on ${longDay(day)}, change this day's ${TASK_LABEL[p]} portion first, then mark it done.`);
+      return;
+    }
+    if (!(await unmoveIfNeeded(sid, day, p))) return;           // same homework, done after all: undo the move
+    unmoved = true;
+  }
+  for (const p of parts) row[p + '_done'] = v;
   const { error } = await sb.from('entries').upsert({ student_id: sid, day, ...row }, { onConflict: 'student_id,day' });
   if (error) return toast('Not saved: ' + error.message, true);
   await loadTeacher();
-  toast(v ? (unmoved ? 'Marked done — the move was undone' : 'Marked done')
+  toast(v ? (detached ? 'Marked done — the moved homework stays where it went' : unmoved ? 'Marked done — the move was undone' : 'Marked done')
     : day < todayStr() && S.program.move_mode !== 'ask' && day >= (S.program.move_from || '') ? 'Marked not done — it will move forward' : 'Marked not done');
 }
 
