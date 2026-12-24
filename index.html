@@ -267,6 +267,40 @@
   .schoolopt:has(input:focus-visible){outline:3px solid #bfe0cb}
   table.ed th:nth-child(n+2):nth-child(-n+4){min-width:190px}
   @media (max-width:640px){.schools{grid-template-columns:minmax(0,1fr)}.schoolopt{flex-direction:row;text-align:left}}
+  /* plan with the mushaf — Amiri Quran font bundled with the app (SIL Open Font License, see amiri-quran-OFL.txt) */
+  @font-face{font-family:'Amiri Quran Local';src:url('amiri-quran.woff2') format('woff2');font-display:swap}
+  dialog#mplan{border:0;border-radius:16px;padding:0;width:min(980px,96vw);max-height:94vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog#mplan::backdrop{background:rgba(20,30,25,.5)}
+  .mp{padding:20px 22px;position:relative}
+  .mp h2{margin:0 40px 6px 0;color:var(--green);font-size:20px}
+  .mpclose{position:absolute;top:14px;right:14px;width:40px;height:40px}
+  .mpform{display:flex;flex-direction:column;gap:12px}
+  .mpform fieldset{border:0;padding:0;margin:0}
+  .mpform legend{font-weight:600;font-size:14px;color:var(--green);margin-bottom:8px}
+  .mperr{color:#a12a1f;margin:0}
+  .mptop{position:sticky;top:-20px;background:#fff;z-index:2;padding:4px 0 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;margin-right:44px}
+  .mpprompt{font-size:15.5px}
+  .mpchips{display:flex;gap:6px;flex-wrap:wrap}
+  .mpchip{font-size:13px;padding:4px 10px;border-radius:99px;color:var(--ink);font-weight:600}
+  .mppagebar{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0 4px}
+  .mppagebar label{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--green)}
+  .mppagebar select{width:auto;min-height:40px}
+  .mushaf{font-family:'Amiri Quran Local','Amiri Quran','Amiri',serif;font-size:27px;line-height:2.25;text-align:justify;background:#fffdf7;border:1px solid var(--cream-line);border-radius:12px;padding:18px 22px;color:#1d1d1d}
+  .surahhead{text-align:center;font-size:24px;color:var(--green);border:1.5px solid var(--gold-l);border-radius:10px;margin:10px 0 4px;background:#f6efdd;line-height:1.9}
+  .basm{text-align:center;margin-bottom:4px}
+  .ay{border-radius:8px;padding:2px 3px;transition:background .1s}
+  .ay.can{cursor:pointer}
+  .ay.can:hover,.ay.can:focus-visible,.ay.prev{background:#e4f2e9;outline:none}
+  .ay.can:focus-visible{box-shadow:0 0 0 2px var(--green)}
+  .ay.dim{color:#9aa39f}
+  .ay.startay{box-shadow:inset 0 -3px 0 var(--gold-l)}
+  .ayn{color:var(--gold);font-size:.8em}
+  .daytag{font-family:Outfit,sans-serif;font-size:12px;font-weight:700;color:var(--ink);border-radius:99px;padding:1px 8px;margin:0 4px;vertical-align:middle;border:1px solid rgba(0,0,0,.12)}
+  .mpcredit{font-size:12px;color:var(--muted);margin:10px 0 0}
+  .mplist{padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .mplist li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
+  .mpwarn{font-size:12.5px;color:#a12a1f}
+  @media (max-width:640px){.mushaf{font-size:23px;padding:12px}.mp{padding:16px}}
 </style>
 </head>
 <body>
@@ -974,6 +1008,7 @@ function studentWeek(s) {
     <div class="sugbar">
       <button class="btn sm" data-act="suggest-week" data-sid="${s.id}">Suggest this week</button>
       <button class="btn sm ghost" data-act="suggest-2w" data-sid="${s.id}">Suggest next 2 weeks</button>
+      <button class="btn sm ghost" data-act="mplan-open" data-sid="${s.id}">Plan with the mushaf</button>
       <span class="muted small">Fills empty boxes only — anything you typed is never changed.</span>
     </div>
     <p class="muted small" style="margin:0 0 12px">Type portions — they save as you go. <span class="sugkey">Dashed gold</span> = suggested. The ✓ box next to each part marks it done or not done.</p>
@@ -998,7 +1033,7 @@ function planForm(s) {
   const doff = s.days_off || [];
   return `<form class="plan" id="plan" data-sid="${s.id}">
     <h3 style="margin:0 0 4px;color:var(--green);font-size:16px">Suggestion settings for ${esc(s.name)}</h3>
-    <p class="muted small" style="margin:0 0 12px">Suggestions carry on from the last portion (or what was actually done). Pages follow the 1405 Madani mushaf (15 lines); a portion always ends on a complete ayah.</p>
+    <p class="muted small" style="margin:0 0 12px">Suggestions carry on from the last portion (or what was actually done). To start somewhere else, choose a surah, ayah and the date it applies from: suggestions from that day begin there and carry on. Pages follow the 1405 Madani mushaf (15 lines); a portion always ends on a complete ayah.</p>
     <div class="row">
       <label class="fld">New Hifdh each day<select class="inp" name="amount" data-act="amount" data-target="amount-n">
         <option value="ayah" ${amt === 'ayah' ? 'selected' : ''}>A number of ayahs</option>
@@ -1011,8 +1046,9 @@ function planForm(s) {
         <option value="forward" ${s.plan_dir === 'forward' ? 'selected' : ''}>Forwards from Al-Fatihah</option></select></label>
     </div>
     <div class="row" style="margin-top:10px">
-      <label class="fld" style="flex:2 1 220px">Hifdh starts at surah (only if nothing is assigned yet)<select class="inp" name="plan_surah"><option value="">— choose —</option>${opts(s.plan_surah)}</select></label>
+      <label class="fld" style="flex:2 1 220px">New Hifdh suggestions start at surah<select class="inp" name="plan_surah"><option value="">— carry on from the last portion —</option>${opts(s.plan_surah)}</select></label>
       <label class="fld">Ayah<input class="inp" type="number" name="plan_ayah" min="1" max="286" value="${s.plan_ayah || 1}"></label>
+      <label class="fld">From<input class="inp" type="date" name="plan_from" value="${s.plan_start_from || todayStr()}"></label>
     </div>
     <div class="row" style="margin-top:12px">
       <label class="fld">Reading (Nazirah) each day<select class="inp" name="ramount" data-act="amount" data-target="ramount-n">
@@ -1020,8 +1056,9 @@ function planForm(s) {
         ${AMOUNTS.map(([v, l]) => `<option value="${v}" ${ramt === v ? 'selected' : ''}>${l}</option>`).join('')}
         <option value="lines" ${ramt === 'lines' ? 'selected' : ''}>A number of lines</option></select></label>
       <label class="fld" id="ramount-n" ${ramt === 'lines' ? '' : 'hidden'}>How many lines<input class="inp" type="number" name="ramount_n" min="1" max="300" value="${ramt === 'lines' ? rl : 15}"></label>
-      <label class="fld" style="flex:2 1 220px">Reading starts at surah (only if nothing is assigned yet)<select class="inp" name="read_surah"><option value="">— choose —</option>${opts(s.read_surah)}</select></label>
+      <label class="fld" style="flex:2 1 220px">Reading suggestions start at surah<select class="inp" name="read_surah"><option value="">— carry on from the last portion —</option>${opts(s.read_surah)}</select></label>
       <label class="fld">Ayah<input class="inp" type="number" name="read_ayah" min="1" max="286" value="${s.read_ayah || 1}"></label>
+      <label class="fld">From<input class="inp" type="date" name="read_from" value="${s.read_start_from || todayStr()}"></label>
     </div>
     <fieldset style="border:0;padding:0;margin:12px 0 0"><legend class="fld" style="font-weight:600;font-size:14px;color:var(--green);margin-bottom:8px">${esc(s.name)}'s own days off</legend>
       <div class="dayopts">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="doff" value="${d}" ${doff.includes(d) ? 'checked' : ''}>${WEEKDAY_NAMES[d].slice(0, 3)}</label>`).join('')}</div></fieldset>
@@ -1106,9 +1143,20 @@ function bindForms() {
     row.read_lines = ramt === 'none' ? null : ramt === 'lines' ? Math.round(num('ramount_n', 1, 300, 15)) : Number(ramt);
     row.plan_ayah = row.plan_surah ? Math.min(Math.round(num('plan_ayah', 1, 286, 1)), sCount(row.plan_surah)) : null;
     row.read_ayah = row.read_surah ? Math.min(Math.round(num('read_ayah', 1, 286, 1)), sCount(row.read_surah)) : null;
+    row.plan_start_from = row.plan_surah ? (f.get('plan_from') || todayStr()) : null;
+    row.read_start_from = row.read_surah ? (f.get('read_from') || todayStr()) : null;
+    const st = T.students.find((x) => x.id === sid);
+    const changed = (k) => (st[k] ?? null) !== (row[k] ?? null);
+    const startChanged = ['plan_surah', 'plan_ayah', 'plan_start_from', 'read_surah', 'read_ayah', 'read_start_from'].some(changed);
     const { data, error } = await sb.from('students').update(row).eq('id', sid).select().single();
     if (error) return toast(error.message, true);
-    Object.assign(T.students.find((x) => x.id === sid), data); renderTeacher(); toast('Suggestion settings saved');
+    Object.assign(st, data); renderTeacher(); toast('Suggestion settings saved');
+    const froms = [data.plan_surah && data.plan_start_from, data.read_surah && data.read_start_from].filter(Boolean).sort();
+    if (startChanged && froms.length) {
+      const d0 = froms[0] > todayStr() ? froms[0] : todayStr();
+      if (confirm(`Suggest ${st.name}'s homework for the 2 weeks from ${longDay(d0)}, starting where you chose?\n\nEmpty days and untouched suggestions are filled; anything you typed stays.`))
+        runSuggestions([{ st, days: Array.from({ length: 14 }, (_, i) => addDays(d0, i)) }]);
+    }
   });
 }
 
@@ -1180,8 +1228,10 @@ function suggestNext(st, d, p) {
   const lines = reading ? Number(st.read_lines) : Math.max(1, Number(st.plan_lines) || 5);
   if (reading && !lines) return {};
   const daily = Math.max(1, st.plan_daily || 5);
+  const s0 = reading ? st.read_surah : st.plan_surah; const a0 = reading ? st.read_ayah : st.plan_ayah;
+  const from = s0 ? (reading ? st.read_start_from : st.plan_start_from) : null;   // the teacher's chosen start applies from this day on
   let start = null;
-  for (let i = 1, x = addDays(d, -1); i <= 180 && x >= S.program.start_date; i++, x = addDays(x, -1)) {
+  for (let i = 1, x = addDays(d, -1); i <= 180 && x >= S.program.start_date && !(from && d >= from && x < from); i++, x = addDays(x, -1)) {
     const e = T.entries[ek(st.id, x)];
     if (!e || partOff(e, x, p) || e[p + '_moved_to'] || !coveredOf(e, p)) continue;
     const parsed = parsePortion(coveredOf(e, p));
@@ -1192,7 +1242,6 @@ function suggestNext(st, d, p) {
     break;
   }
   if (!start) {
-    const s0 = reading ? st.read_surah : st.plan_surah; const a0 = reading ? st.read_ayah : st.plan_ayah;
     if (!s0) return reading ? {} : { problem: `Set where ${st.name} starts (surah and ayah) in their suggestion settings.` };
     start = { s: s0, a: Math.min(Math.max(1, a0 || 1), sCount(s0)) };
   }
@@ -1269,6 +1318,220 @@ async function runSuggestions(list) {   // list: [{ st, days, force }]
   toast(rows.length ? `Suggested ${rows.length} ${rows.length === 1 ? 'day' : 'days'} — check and edit as needed` : 'Nothing to fill — every box already has a portion');
 }
 
+/* ---------- plan with the mushaf (visual, day by day) ---------- */
+const MP = {};
+let quranTextPromise = null;
+function loadQuranText() {
+  if (window.QURAN_TEXT) return Promise.resolve();
+  if (!quranTextPromise) quranTextPromise = new Promise((ok, bad) => {
+    const sc = document.createElement('script'); sc.src = 'quran-text.js';
+    sc.onload = ok; sc.onerror = () => { quranTextPromise = null; bad(new Error("Couldn't load the Qur'an text. Check that quran-text.js was uploaded next to index.html.")); };
+    document.head.appendChild(sc);
+  });
+  return quranTextPromise;
+}
+// The text uses the King Fahd Complex's codes for the open tanween forms; show them with the
+// standard Unicode marks the font has (same words, same marks): ٗ open fathatan, ٞ open dammatan, ٖ open kasratan.
+const qText = (i) => window.QURAN_TEXT[i].replace(/\u0657/g, '\u08F0').replace(/\u065E/g, '\u08F1').replace(/\u0656/g, '\u08F2');
+const arNum = (n) => String(n).replace(/\d/g, (x) => '٠١٢٣٤٥٦٧٨٩'[x]);
+const DAY_COLORS = ['#cfeedd', '#fbe3b8', '#d6e2fb', '#f7d6e4', '#dff0c4', '#eadcf8', '#cdeef1'];
+const dayColor = (k) => DAY_COLORS[k % DAY_COLORS.length];
+const mpStudent = () => T.students.find((x) => x.id === MP.sid);
+const mpDir = () => (MP.part === 'hifdh' ? (mpStudent().plan_dir || 'back') : 'forward');
+
+function mpFirstDay(st, part) {           // first homework day from today whose box for this part is empty
+  let d = clampDay(todayStr());
+  for (let i = 0; i < 120; i++, d = addDays(d, 1)) {
+    if (!inRange(d)) continue;
+    const e = te(st.id)(d);
+    if (!partOff(e, d, part) && !e[part + '_text'] && !e[part + '_done']) return d;
+  }
+  return clampDay(todayStr());
+}
+function mpDays() {                       // the homework days the portions will go on
+  const st = mpStudent(); const out = []; let d = MP.first;
+  for (let i = 0; i < 400 && out.length < MP.n; i++, d = addDays(d, 1)) {
+    if (!inRange(d)) { if (S.program.end_date && d > S.program.end_date) break; continue; }
+    const e = te(st.id)(d);
+    if (partOff(e, d, MP.part) || e[MP.part + '_done']) continue;
+    out.push(d);
+  }
+  return out;
+}
+function mpDefaultStart() {
+  const st = mpStudent();
+  const text = MP.part === 'revision' ? suggestRevision(st, MP.first) : (suggestNext(st, MP.first, MP.part).text || '');
+  const parsed = parsePortion(text);
+  if (parsed) return ayIdx(parsed[0].s, parsed[0].a);
+  const s0 = MP.part === 'reading' ? st.read_surah : st.plan_surah; const a0 = MP.part === 'reading' ? st.read_ayah : st.plan_ayah;
+  if (s0) return ayIdx(s0, Math.min(Math.max(1, a0 || 1), sCount(s0)));
+  return mpDir() === 'back' ? ayIdx(114, 1) : 0;
+}
+function mpNextAfter(i1) { const x = ayAt(i1); const n = nextStart(x.s, x.a, mpDir()); return n ? ayIdx(n.s, n.a) : null; }
+function mpCurStart() {
+  if (MP.override != null) return MP.override;
+  return MP.picks.length ? mpNextAfter(MP.picks[MP.picks.length - 1][1]) : MP.start;
+}
+function mpLimit(i0) {                    // last ayah this day may reach
+  if (mpDir() === 'back' && MP.part === 'hifdh') { const x = ayAt(i0); return ayIdx(x.s, sCount(x.s)); }
+  return AY.start.length - 1;
+}
+const mpPageOf = (i) => pageOf(AY.start[i]);
+
+function openMushafPlanner(sid) {
+  const st = T.students.find((x) => x.id === sid);
+  Object.assign(MP, { sid, step: 'setup', part: 'hifdh', n: 5, picks: [], override: null, picking: 'end', err: null });
+  MP.first = mpFirstDay(st, MP.part); MP.start = mpDefaultStart();
+  let dlg = document.getElementById('mplan');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'mplan'; document.body.appendChild(dlg);
+    dlg.addEventListener('click', mpClick); dlg.addEventListener('change', mpChange);
+    dlg.addEventListener('mouseover', mpHover); dlg.addEventListener('focusin', mpHover);
+    dlg.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset?.ai) { ev.preventDefault(); ev.target.click(); } });
+  }
+  renderMP(); dlg.showModal();
+}
+
+function renderMP() {
+  const st = mpStudent(); const dlg = document.getElementById('mplan');
+  const close = `<button type="button" class="iconbtn mpclose" data-mp="cancel" aria-label="Close">${CROSS}</button>`;
+  if (MP.step === 'setup') {
+    const x = ayAt(MP.start);
+    const sOpts = Array.from({ length: 114 }, (_, j) => `<option value="${j + 1}" ${x.s === j + 1 ? 'selected' : ''}>${j + 1}. ${esc(sName(j + 1))}</option>`).join('');
+    const aOpts = Array.from({ length: sCount(x.s) }, (_, j) => `<option value="${j + 1}" ${x.a === j + 1 ? 'selected' : ''}>${j + 1}</option>`).join('');
+    dlg.innerHTML = `<div class="mp">${close}
+      <h2>Plan with the mushaf · ${esc(st.name)}</h2>
+      <p class="muted small" style="margin:0 0 14px">Choose what to plan and for how many days. Then tap, on the mushaf page, where each day ends.</p>
+      <div class="mpform">
+        <fieldset><legend>Part</legend><div class="dayopts">${TASKS.map(([p, l]) => `<label><input type="radio" name="mp-part" value="${p}" ${MP.part === p ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+        <div class="row">
+          <label class="fld">How many days<input class="inp" type="number" name="mp-n" min="1" max="60" value="${MP.n}"></label>
+          <label class="fld">First day<input class="inp" type="date" name="mp-first" value="${MP.first}" min="${S.program.start_date}"></label>
+        </div>
+        <div class="row">
+          <label class="fld" style="flex:2 1 220px">Day 1 starts at surah<select class="inp" name="mp-s">${sOpts}</select></label>
+          <label class="fld">Ayah<select class="inp" name="mp-a">${aOpts}</select></label>
+        </div>
+        <p class="muted small" style="margin:0">Filled in from where ${esc(st.name)} is up to (page ${mpPageOf(MP.start)} of the 1405 Madani mushaf). Days off, holidays and days with "No ${esc(TASK_LABEL[MP.part])}" are skipped.</p>
+        ${MP.err ? `<p class="mperr" role="alert">${esc(MP.err)}</p>` : ''}
+      </div>
+      <div class="editbtns" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" data-mp="cancel">Cancel</button><button type="button" class="btn" data-mp="show">Show the mushaf</button></div>
+    </div>`;
+    return;
+  }
+  const days = mpDays();
+  if (MP.step === 'review') {
+    const rows = MP.picks.map(([a, b], k) => {
+      const d = days[k]; const e = te(st.id)(d); const had = e[MP.part + '_text'];
+      return `<li><span class="mpchip" style="background:${dayColor(k)}">Day ${k + 1}</span><b>${esc(longDay(d))}</b> — ${esc(rangeText(a, b))}${had && !e[MP.part + '_auto'] ? ` <span class="mpwarn">replaces "${esc(had)}"</span>` : ''}</li>`;
+    }).join('');
+    dlg.innerHTML = `<div class="mp">${close}
+      <h2>Check the plan · ${esc(TASK_LABEL[MP.part])} for ${esc(st.name)}</h2>
+      <ol class="mplist">${rows}</ol>
+      <div class="editbtns" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost" data-mp="undo">Back</button><button type="button" class="btn" data-mp="save">Save ${MP.picks.length} ${MP.picks.length === 1 ? 'day' : 'days'}</button></div>
+    </div>`;
+    return;
+  }
+  // step: pick
+  const k = MP.picks.length; const cur = mpCurStart(); const lim = cur == null ? -1 : mpLimit(cur);
+  const r = pageAyahs(MP.page, 1, 15) || [0, -1];
+  const owner = (i) => MP.picks.findIndex(([a, b]) => i >= a && i <= b);
+  let body = '';
+  for (let i = r[0]; i <= r[1]; i++) {
+    const { s, a } = ayAt(i);
+    if (a === 1) body += `<div class="surahhead">سُورَةُ ${esc((window.QURAN_SURAH_AR || [])[s - 1] || sName(s))}</div>${s !== 1 && s !== 9 ? '<div class="basm">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>' : ''}`;
+    const o = owner(i);
+    const selectable = MP.picking === 'start' || (cur != null && i >= cur && i <= lim && k < MP.n);
+    const style = o >= 0 ? ` style="background:${dayColor(o)}"` : '';
+    const tag = o >= 0 && (i === MP.picks[o][1] || i === r[1]) ? `<span class="daytag" style="background:${dayColor(o)}">Day ${o + 1}</span>` : '';
+    body += `<span class="ay${selectable ? ' can' : ''}${o < 0 && cur != null && i < cur && MP.picking !== 'start' ? ' dim' : ''}${i === cur && o < 0 ? ' startay' : ''}"${style} data-ai="${i}" ${selectable ? `role="button" tabindex="0" aria-label="${esc(sName(s))} ayah ${a}"` : ''}>${esc(qText(i))} <span class="ayn">﴿${arNum(a)}﴾</span>${tag}</span> `;
+  }
+  const chips = MP.picks.map(([a, b], j) => `<span class="mpchip" style="background:${dayColor(j)}">Day ${j + 1}: ${esc(segments(a, b).map((q) => portionText(q.s, q.a, q.b)).join(', '))}</span>`).join('');
+  const prompt = cur == null ? `<b>The end of the Qur'an in this direction has been reached.</b>`
+    : MP.picking === 'start' ? `<b>Tap the ayah where Day ${k + 1} should start.</b>`
+    : `<b>Day ${k + 1} of ${MP.n}</b>${days[k] ? ` · ${esc(longDay(days[k]))}` : ''} — starts at ${esc(sName(ayAt(cur).s))} ${ayAt(cur).a}. <b>Tap the last ayah for this day.</b>`;
+  const pOpts = Array.from({ length: 604 }, (_, j) => `<option value="${j + 1}" ${MP.page === j + 1 ? 'selected' : ''}>${j + 1}</option>`).join('');
+  dlg.innerHTML = `<div class="mp mpwide">${close}
+    <div class="mptop">
+      <div class="mpprompt">${prompt}</div>
+      <div class="mpchips">${chips}</div>
+      <div class="editbtns">
+        ${k ? '<button type="button" class="btn sm ghost" data-mp="undo">Undo last day</button>' : ''}
+        <button type="button" class="btn sm ghost" data-mp="startmode">${MP.picking === 'start' ? 'Cancel choosing a start' : `Start Day ${k + 1} somewhere else`}</button>
+        ${k ? `<button type="button" class="btn sm" data-mp="finish">Finish with ${k} ${k === 1 ? 'day' : 'days'}</button>` : ''}
+      </div>
+    </div>
+    <div class="mppagebar">
+      <button type="button" class="iconbtn" data-mp="pg" data-d="1" aria-label="Next page" ${MP.page >= 604 ? 'disabled' : ''}>${LEFT}</button>
+      <label>Page <select class="inp" name="mp-page">${pOpts}</select></label>
+      <button type="button" class="iconbtn" data-mp="pg" data-d="-1" aria-label="Previous page" ${MP.page <= 1 ? 'disabled' : ''}>${RIGHT}</button>
+    </div>
+    <div class="mushaf" dir="rtl" lang="ar">${body}</div>
+    <p class="mpcredit">1405 Madani mushaf page ${MP.page}. Line breaks differ from the printed page; the ayahs on the page are the same. Qur'an text: King Fahd Complex (quranenc.com) via quran-json, CC BY-SA 4.0.</p>
+  </div>`;
+}
+
+function mpHover(ev) {
+  const t = ev.target.closest?.('.ay.can'); const dlg = document.getElementById('mplan');
+  dlg.querySelectorAll('.ay.prev').forEach((x) => x.classList.remove('prev'));
+  if (!t || MP.step !== 'pick' || MP.picking === 'start') return;
+  const cur = mpCurStart(); const to = Number(t.dataset.ai);
+  dlg.querySelectorAll('.ay[data-ai]').forEach((x) => { const i = Number(x.dataset.ai); if (i >= cur && i <= to) x.classList.add('prev'); });
+}
+
+function mpChange(ev) {
+  const t = ev.target; const n = t.name;
+  if (n === 'mp-part') { MP.part = t.value; MP.first = mpFirstDay(mpStudent(), MP.part); MP.start = mpDefaultStart(); renderMP(); }
+  else if (n === 'mp-n') MP.n = Math.min(60, Math.max(1, parseInt(t.value, 10) || 1));
+  else if (n === 'mp-first' && t.value) { MP.first = clampDay(t.value); MP.start = mpDefaultStart(); renderMP(); }
+  else if (n === 'mp-s') { MP.start = ayIdx(Number(t.value), 1); renderMP(); }
+  else if (n === 'mp-a') { MP.start = ayIdx(ayAt(MP.start).s, Number(t.value)); }
+  else if (n === 'mp-page') { MP.page = Number(t.value); renderMP(); }
+}
+
+async function mpClick(ev) {
+  const dlg = document.getElementById('mplan');
+  const ay = ev.target.closest('.ay.can');
+  if (ay && MP.step === 'pick') {
+    const i = Number(ay.dataset.ai);
+    if (MP.picking === 'start') { MP.override = i; MP.picking = 'end'; MP.page = mpPageOf(i); return renderMP(); }
+    MP.picks.push([mpCurStart(), i]); MP.override = null;
+    if (MP.picks.length >= MP.n) { MP.step = 'review'; return renderMP(); }
+    const nx = mpCurStart(); if (nx != null) MP.page = mpPageOf(nx);
+    return renderMP();
+  }
+  const b = ev.target.closest('[data-mp]'); if (!b) return;
+  const act = b.dataset.mp;
+  if (act === 'cancel') return dlg.close();
+  if (act === 'show') {
+    MP.n = Math.min(60, Math.max(1, parseInt(dlg.querySelector('[name="mp-n"]').value, 10) || 1));
+    if (!mpDays().length) { MP.err = 'There are no homework days for this part from that date.'; return renderMP(); }
+    try { b.disabled = true; b.textContent = 'Loading the mushaf…'; await loadQuranText(); }
+    catch (err) { MP.err = err.message; return renderMP(); }
+    MP.n = Math.min(MP.n, mpDays().length);
+    MP.err = null; MP.step = 'pick'; MP.picks = []; MP.override = null; MP.page = mpPageOf(MP.start);
+    return renderMP();
+  }
+  if (act === 'pg') { MP.page = Math.min(604, Math.max(1, MP.page + Number(b.dataset.d))); return renderMP(); }
+  if (act === 'startmode') { MP.picking = MP.picking === 'start' ? 'end' : 'start'; return renderMP(); }
+  if (act === 'undo') {
+    if (MP.step === 'review') MP.step = 'pick';
+    const last = MP.picks.pop(); MP.override = null;
+    if (last) { MP.page = mpPageOf(last[0]); if (MP.picks.length ? mpNextAfter(MP.picks[MP.picks.length - 1][1]) !== last[0] : last[0] !== MP.start) MP.override = last[0]; }
+    return renderMP();
+  }
+  if (act === 'finish') { MP.step = 'review'; return renderMP(); }
+  if (act === 'save') {
+    const days = mpDays(); const st = mpStudent();
+    const rows = MP.picks.map(([a, z], k) => ({ student_id: st.id, day: days[k], [MP.part + '_text']: rangeText(a, z), [MP.part + '_auto']: false }));
+    const { data, error } = await sb.from('entries').upsert(rows, { onConflict: 'student_id,day' }).select();
+    if (error) return toast('Not saved: ' + error.message, true);
+    for (const r of data) T.entries[ek(r.student_id, r.day)] = r;
+    dlg.close(); const y = window.scrollY; renderTeacher(); window.scrollTo(0, y);
+    toast(`Saved ${rows.length} ${rows.length === 1 ? 'day' : 'days'} of ${TASK_LABEL[MP.part]} for ${st.name}`);
+  }
+}
+
 /* ---------- export ---------- */
 function exportCsv() {
   const byId = Object.fromEntries(T.students.map((s) => [s.id, s]));
@@ -1319,6 +1582,7 @@ $app.addEventListener('click', async (ev) => {
   if (act === 'back') { T.sid = null; return renderTeacher(); }
   if (act === 'export') return exportCsv();
   if (act === 'pick-open') return openPicker(b.dataset.sid, b.dataset.day, b.dataset.field);
+  if (act === 'mplan-open') return openMushafPlanner(s.id);
   if (act === 'suggest-day') return runSuggestions(T.students.map((st) => ({ st, days: [T.day] })));
   if (act === 'suggest-week') return runSuggestions([{ st: s, days: weekDays(T.week).filter((d) => d >= todayStr()) }]);
   if (act === 'suggest-2w') return runSuggestions([{ st: s, days: Array.from({ length: 14 }, (_, i) => addDays(todayStr(), i)) }]);
